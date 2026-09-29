@@ -1,14 +1,41 @@
-# Azure 構築構成シミュレーション システム
+# Google Cloud 構築構成シミュレーション システム
 
-Azure のサービス一覧・利用料を確認し、選んだ構成から公式アイコン入りの構成図を
+Google Cloud のサービス一覧・利用料を確認し、選んだ構成から公式アイコン入りの構成図を
 自動生成して保存する Windows デスクトップアプリケーションです。
 
 - **UI**: C# / .NET 10 / Windows Forms
 - **DB**: SQL Server 2022 Express（Windows 認証）
-- **外部データ**: Azure 小売価格 API、Azure アーキテクチャアイコン（いずれも認証不要の公開データ）
+- **外部データ**: Cloud Billing Catalog API（**API キーが必要**）、Google Cloud 公式アイコン（認証不要）
 
 すべてローカル環境だけで動作確認できます。インターネット接続は機能 (3)(4) の
 更新時にだけ使い、取得済みのデータはすべて SQL Server に保持するのでオフラインでも利用できます。
+
+> 同じ作りの Azure 版・AWS 版が `../azure-config-simulator` と
+> `../aws-config-simulator` にあります。データベースも実行ファイルも別々なので、
+> 3 つを同時に入れて使い分けられます。
+
+---
+
+## Azure 版・AWS 版との違い（先に読んでください）
+
+**Google Cloud には、認証なしで使える料金 API がありません。**
+Azure の小売価格 API と AWS の Price List Bulk API は誰でも叩けますが、
+Cloud Billing Catalog API は API キーを要求します（キーの作成と利用は無料）。
+
+そのため、このアプリでは次のようになります。
+
+| 機能 | API キーなし | API キーあり |
+|------|-------------|-------------|
+| ① サービス一覧 | 動く（利用料の列は空欄） | 動く |
+| ② サービス詳細 | 動く | 動く |
+| ③ 最新の利用料に更新 | **実行できない** | 動く |
+| ④ 公式アイコンの取得 | 動く | 動く |
+| ⑤ 構成図の自動作成 | 動く（月額は 0） | 動く |
+| ⑥ 構成図の保存 | 動く | 動く |
+
+キーの取得手順はアプリの `[ファイル] > [Cloud Billing API キーの設定]` に
+画面として出ます。キーは接続先データベースの `m_app_setting` に平文で保存するので、
+共用の DB では取り扱いに注意してください。
 
 ---
 
@@ -18,10 +45,10 @@ Azure のサービス一覧・利用料を確認し、選んだ構成から公�
 |---|------|----------|
 | ① | サービス名・機能概要・利用料の一覧表示 | `MainForm` / `ServiceRepository.GetCatalog` |
 | ② | 行のダブルクリックで詳細表示 | `ServiceDetailForm` |
-| ③ | 最新の Azure サービス情報への更新 | `ServiceCatalogUpdater` / `RetailPriceClient` |
-| ④ | 最新の公式アイコンのダウンロード | `IconPackageClient` / `IconPackageInstaller` |
+| ③ | 最新の利用料への更新 | `GcpCatalogUpdater` / `GcpBillingClient` |
+| ④ | 最新の公式アイコンのダウンロード | `GcpIconPackageClient` / `GcpIconPackageInstaller` |
 | ⑤ | 選択した構成から構成図を自動作成 | `DiagramBuilder` / `SvgDiagramWriter` / `DiagramForm` |
-| ⑥ | 構成図の保存（DB / PNG / SVG） | `ArchitectureRepository` / `DiagramRenderer` |
+| ⑥ | 構成図の保存（DB / PNG / SVG / EMF） | `ArchitectureRepository` / `DiagramRenderer` |
 
 ---
 
@@ -33,7 +60,8 @@ Azure のサービス一覧・利用料を確認し、選んだ構成から公�
 | .NET SDK | .NET 10 以降 |
 | SQL Server | SQL Server 2022 Express 以降（既定インスタンス名 `.\SQLEXPRESS`） |
 | コマンド | `sqlcmd`（SQL Server Client SDK に同梱） |
-| ネットワーク | 機能 (3)(4) を使う場合のみ。`prices.azure.com` と `arch-center.azureedge.net` への HTTPS |
+| ネットワーク | 機能 (3)(4) を使う場合のみ。`cloudbilling.googleapis.com` と `cloud.google.com` への HTTPS |
+| API キー | 機能 (3) を使う場合のみ。Cloud Billing API の API キー（無料） |
 
 ---
 
@@ -45,17 +73,16 @@ Azure のサービス一覧・利用料を確認し、選んだ構成から公�
 pwsh -File db/deploy.ps1
 ```
 
-`GcpConfigSimDb` を作成し、17 分類・9 リージョン・**76 サービス**（日本語の機能概要つき）を投入します。
+`GcpConfigSimDb` を作成し、17 分類・10 リージョン・**62 サービス**（日本語の機能概要つき）を投入します。
 
 > `01_schema.sql` はテーブルを作り直すため、2 回目以降の実行では確認を求めます。
 > 取得済みの価格・アイコン・保存済み構成を残したままマスターだけ更新する場合は
 > `pwsh -File db/deploy.ps1 -SeedOnly` を使ってください。
+> `-SeedOnly` では登録済みの API キーは消えません。
 
-接続先を変える場合:
-
-```bash
-pwsh -File db/deploy.ps1 -Server "localhost\SQLEXPRESS02" -Database "GcpConfigSimDb"
-```
+すでに古い版で作った DB がある場合は、`db/03_migration_emf.sql` 以降の移行スクリプトを
+順に流してください。`05_migration_price_type.sql` と `06_migration_price_precision.sql` は
+利用料の表示に直接効くので、流し忘れると一覧の利用料が空欄または 0 になります。
 
 ### 2. ビルドする
 
@@ -65,53 +92,53 @@ dotnet build GcpConfigSim.slnx
 
 ### 3. 接続文字列を確認する
 
-`src/GcpConfigSim.App/appsettings.json`（実行ファイルと同じ場所にコピーされます）
+`src/GcpConfigSim.App/appsettings.json`（発行後は `publish/appsettings.json`）を見ます。
 
 ```json
 {
   "ConnectionString": "Server=.\\SQLEXPRESS;Database=GcpConfigSimDb;Integrated Security=true;TrustServerCertificate=true;",
   "WorkRoot": "",
-  "DefaultRegion": "japaneast",
+  "DefaultRegion": "asia-northeast1",
   "DefaultCurrency": "JPY"
 }
 ```
 
-`WorkRoot` を空にすると `%LOCALAPPDATA%\GcpConfigSim` 配下にアイコンと書き出しファイルを置きます。
+> `Server=.\SQLEXPRESS` の `\` は JSON では `\\` と 2 個書きます。1 個だと
+> JSON として壊れ、ビルドは通るのに起動時だけ失敗します。テストで検査しています。
 
 ### 4. 起動する
-
-開発中は次のコマンドで起動します。
 
 ```bash
 dotnet run --project src/GcpConfigSim.App
 ```
 
-**デスクトップにショートカットを作る**場合は次を実行します。
-Release 構成での発行、アイコンの生成、ショートカットの作成までを行います。
+デスクトップにショートカットを作る場合:
 
 ```bash
 pwsh -File build/create-shortcut.ps1
 ```
 
-| 操作 | コマンド |
-|------|----------|
-| 発行済みの `publish/` をそのまま使う | `pwsh -File build/create-shortcut.ps1 -NoPublish` |
-| ショートカット名を変える | `pwsh -File build/create-shortcut.ps1 -Name "任意の名前"` |
-| ショートカットを削除する | `pwsh -File build/create-shortcut.ps1 -Remove` |
-
-ショートカットは `publish\GcpConfigSim.App.exe` を、作業フォルダーを `publish` にして起動します
-（`appsettings.json` を同じ場所から読むため）。
-アイコンはこのアプリ用に描いた図柄で、Microsoft の公式アイコンは使っていません
-（公式アイコンはアーキテクチャ図での利用が前提で、製品自身のアイコンには使えないため）。
+Release 構成で `publish/` に発行し、アイコンを生成して
+`Google Cloud 構築構成シミュレーター.lnk` をデスクトップに置きます。
+発行済みのものを使い回すなら `-NoPublish`、消すなら `-Remove` を付けます。
 
 ### 5. 最新データを取り込む（初回のみ）
 
-起動したら、この順で実行してください。
+アプリを起動して次の順に実行します。
 
-1. **[(4) 公式アイコン取得]** — 約 1 MB の ZIP を取得し、714 件の SVG を DB とローカルへ展開します（30 秒程度）
-2. **[(3) 最新情報に更新]** — 選択中リージョンとグローバル課金分の価格を取得します（2〜3 万件 / 1 分程度）
+1. `[データ] > [最新の公式アイコンを取得]` — 約 2.2MB の ZIP を取得し、216 件のアイコンを取り込みます（10 秒前後）
+2. `[ファイル] > [Cloud Billing API キーの設定]` — キーを入れて `[保存して接続確認]`
+3. `[データ] > [最新の利用料に更新]` — 選択中リージョンの価格を取り込みます
 
-どちらも進捗ダイアログで中断でき、結果は [データ] > [更新履歴] に残ります。
+1 と 3 は進捗ダイアログが出て、途中で中止できます。
+
+#### API キーの取り方
+
+1. Google Cloud コンソール（console.cloud.google.com）にサインインし、プロジェクトを選ぶ
+2. `[API とサービス] > [ライブラリ]` で「Cloud Billing API」を検索し、`[有効にする]`
+3. `[API とサービス] > [認証情報] > [認証情報を作成] > [API キー]`
+4. `[キーを制限]` の「API の制限」で Cloud Billing API だけを指定する（推奨）
+5. アプリの `[ファイル] > [Cloud Billing API キーの設定]` に貼り付ける
 
 ---
 
@@ -119,127 +146,121 @@ pwsh -File build/create-shortcut.ps1
 
 ### ① サービス一覧
 
-起動直後に表示されます。**サービス名 / 分類 / 機能概要 / 代表 SKU / 利用料（単価）/ 単位 / 月額概算 /
-利用料 (USD) / 月額概算 (USD) / 価格件数 / アイコン** を一覧します。
+起動すると全サービスが分類順に並びます。上部で次を切り替えられます。
 
-- 上部でリージョン・通貨・分類・キーワードを切り替えると即座に絞り込まれます
-- 「価格ありのみ」で、価格が取得済みのサービスだけに絞れます
+- **リージョン** — 代表価格を引くリージョン（既定は東京 `asia-northeast1`）
+- **通貨** — `JPY` / `USD` / `EUR`（Cloud Billing API が換算して返します）
+- **分類** — エッジ / ネットワーク / コンピューティング / …
+- **検索** — サービス名・機能概要・分類の部分一致
+- **価格ありのみ** — 価格が取り込めているサービスだけを残します
 
-**USD の併記について** — Azure の定価は USD 建てで決まり、円価格はその換算値にあたります。
-根拠が追えるよう、表示通貨（既定は JPY）と USD の両方を常に並べて表示します。
-一覧・選択リスト・構成図・保存済み構成のいずれにも併記されます。
-表示通貨を USD にしたときは重複するため併記欄は隠れます。
+Google Cloud の定価は USD 建てで決まり、円価格は換算値にあたります。
+表示通貨に JPY を選ぶと、右側に USD 建ての単価と月額も併記します。
 
 ### ② サービス詳細
 
-**一覧の行をダブルクリック**すると詳細画面が開きます。
+行をダブルクリックすると詳細画面が開きます。
 
-- アイコン・機能概要・詳細説明・公式ドキュメントリンク
-- そのサービスの**全メーターの価格一覧**（SKU・製品名・課金種別・予約期間・単価・単位・適用開始日）
-- 価格行をダブルクリックすると、その SKU と課金単位が既定値に取り込まれます
-- 機能概要・説明・既定値はその場で編集して保存できます
-- [アイコンを変更] から公式アイコン 714 件を検索して差し替えられます
+- 機能概要・説明・公式ドキュメントへのリンク
+- そのリージョンで取り込んだ価格の一覧（従量課金を上に、単価の安い順）
+- 機能概要・説明・既定 SKU・既定の課金単位・既定使用量の編集と保存
 
-### ③ 最新の Azure サービス情報に更新
+編集した内容は `m_service` に保存され、機能 (3) を実行しても
+日本語の機能概要は上書きされません。
 
-Azure 小売価格 API から、選択中リージョンとグローバル課金分の価格を
-**表示通貨と USD の両方**で取得します（東日本の場合およそ 56,000 件 / 58 ページ / 50 秒）。
+### ③ 最新の利用料に更新
 
-- 既知のサービスは**日本語の機能概要を保持したまま**、分類と価格だけを更新します
-- 未登録のサービスは自動で追加され、機能概要は空のまま「未登録」と表示されます（詳細画面から入力できます）
+Cloud Billing Catalog API から、選択中リージョンとグローバル課金分の価格を取り込みます。
+
+- **API キーが必要です。** 未設定なら設定画面へ誘導します
+- まず課金対象サービスの一覧（`services`）を取り、次にサービス単位で SKU（`skus`）を辿ります
+- 突き合わせはサービスの表示名（`displayName`）で行います。
+  シードの `m_service.service_name` にこの表示名を入れてあります
+- Networking のように 1 つの課金サービスを複数のマスター行が共有する場合
+  （VPC / Cloud NAT / ネットワーク下り）は、取得を 1 回で済ませて
+  共有する行すべてに同じ SKU を入れ、どれを代表にするかは `default_unit` で決めます
+- 段階料金は最初の区分（`startUsageAmount` が最小のもの）を代表として採ります
+- 確約利用（`Commit1Yr` など）とプリエンプティブは既定では取り込みません
+- 1 サービスあたりの取り込み SKU 数に上限（既定 5,000、設定 `MaxSkusPerService`）があります
+- 既存のサービスは価格だけを更新し、日本語の機能概要は残します
 
 ### ④ 最新の公式アイコンを取得
 
-Microsoft が公開している Azure アーキテクチャアイコンの ZIP を取得し、展開して DB に取り込みます。
+Google が公開している公式アイコンの ZIP を取得し、展開して DB に取り込みます。
 
-- 版数は URL を上下に探索して自動判定します（確認時点の最新は V24 / 714 件）
-- 取り込み後、`icon_key` の一致でサービスへ自動割り当てします（76 件中 75 件が自動一致）
+配布 URL は固定（`https://cloud.google.com/static/icons/files/google-cloud-icons.zip`）で、
+版数が URL に入りません。このため配布物の更新日時（`Last-Modified`）を版として扱います。
+
+ZIP は `<名前>/<名前>.svg` と `<名前>/<名前>.png` の対で入っています。
+構成図ではどの倍率でも劣化しない SVG を使うので、SVG だけを取り込みます（216 件）。
+フォルダー名から作った照合キーで `m_service.icon_key` と突き合わせ、
+62 サービスすべてに自動で割り当てます。
 
 ### ⑤ 構成図の自動作成
 
-一覧の **[選択]** 列にチェックを付け、**[(5) 構成図を作成]** を押します。
+一覧で行のチェックを入れ、`[この構成で構成図を作成]` を押します。
 
-分類に割り当てられた段（レイヤー）に従って自動配置します。
+- 分類ごとの **段**（`layer_no`）にサービスを並べます
+- 上の段から下の段へ接続線を引きます
+- ID・セキュリティ / 運用管理のサービスは右側の「横断的サービス」枠にまとめます
+- 各ノードに代表 SKU・既定使用量・月額概算を表示します
 
-| 段 | 内容 |
-|----|------|
-| 0 | エッジ / コンテンツ配信 |
-| 1 | ネットワーク |
-| 2 | コンピューティング / アプリケーション |
-| 3 | データ |
-| 4 | 統合 / AI / IoT |
-| 5・6 | ID・セキュリティ / 運用管理（右側の「横断的サービス」帯） |
+構成図画面では次ができます。
 
-隣り合う段は、横位置がいちばん近いノードどうしを自動で接続します。
-入力線が付かないノードが残らないよう、下段側からも補います。
-
-構成図の画面では次の操作ができます。
-
-- 左の表で**表示名・SKU・単価・月間使用量・数量**を直接編集 → 月額と図が即座に更新されます
-- 右クリックで「構成から外す」「上の段へ移動」「下の段へ移動」
-- 配置を「階層」「グリッド」で切り替え、[再レイアウト] で配置し直し
-- 表示倍率（全体表示 / 50〜200%）
+- ノードの数量（台数）を変えて月額概算を再計算
+- 配置方式の切り替え（段組み / 格子）
+- 構成名を付けて保存
 
 ### ⑥ 構成図の保存
 
-| 保存先 | 内容 |
-|--------|------|
-| **データベース** | ヘッダー・ノード座標・接続線・月額合計を保存。[保存済み構成] から開き直せます |
-| **PNG** | 2 倍解像度のビットマップ。どのアプリにも貼れます |
-| **SVG** | 公式アイコンの SVG をそのまま入れ子で埋め込みます。ブラウザーや図ツールで開けます |
-| **EMF** | Windows の拡張メタファイル。**Word / Excel / PowerPoint に図形として貼れ、拡大・印刷しても劣化しません** |
-| **図をコピー** | クリップボードへ載せます。Word / Excel にそのまま貼り付けられます |
-
-書き出したファイルのパスとサイズは履歴として残り、[保存済み構成] 画面から確認できます。
+- **データベース** — 構成名・リージョン・通貨・ノード・接続線・月額をまとめて保存し、
+  `[構成] > [保存済みの構成を開く]` から読み戻せます
+- **PNG** — 2 倍解像度のビットマップ
+- **SVG** — 公式アイコンの SVG をそのまま埋め込んだベクター画像
+- **EMF** — Word / Excel / PowerPoint に貼るための拡張メタファイル
 
 #### Word / Excel の資料に貼る
 
-**[図をコピー] を押して、Word や Excel で貼り付け**るのが最も簡単です。
-ファイルとして残す場合は **EMF** を選んでください。
+構成図画面の `[クリップボードにコピー]` は、拡張メタファイル（`CF_ENHMETAFILE`）と
+ビットマップ（`CF_DIB`）の両方をクリップボードに載せます。
+Word・Excel・PowerPoint は拡張メタファイルを優先して受け取るため、
+貼り付けた後に拡大しても文字や線がぼけません。
 
-3 形式とも Word / Excel へ挿入できることを実機で確認しています
-（`build/check-office-paste.ps1`、`build/check-clipboard-paste.ps1`）。
-いずれも同じ物理サイズ（Excel で 750 × 950 pt）で貼り付きます。
-
-| 形式 | 拡大時 | 貼り付け先 |
-|------|--------|-----------|
-| EMF | 劣化しない | Word / Excel / PowerPoint |
-| SVG | 劣化しない | Word / Excel（Microsoft 365）、ブラウザー、図ツール |
-| PNG | 粗くなる | すべて |
-
-クリップボードには拡張メタファイル（図形）とビットマップの両方を載せているため、
-貼り付け先が扱える方を自動で選びます。
+ファイルで渡す場合は `[名前を付けて保存]` で `.emf` を選びます。
+Word の `[挿入] > [画像] > [このデバイス]` からそのまま挿入できます。
 
 ---
 
 ## 動作確認
 
-### 単体テスト・結合テスト（159 件）
+### 単体テスト・結合テスト（170 件）
 
 ```bash
-dotnet test tests/GcpConfigSim.Tests/GcpConfigSim.Tests.csproj
+dotnet test tests/GcpConfigSim.Tests
 ```
 
-`GcpConfigSimDb_Test` を自動で作成・削除します（本番の `GcpConfigSimDb` には触れません）。
+| 範囲 | 件数の目安 | 内容 |
+|------|-----------|------|
+| リポジトリ | 40 | 一覧の絞り込み・代表価格の選び方・構成の保存と読み戻し |
+| Cloud Billing API | 43 | URL 組み立て・ページング・SKU の展開・金額の桁・サービスの突き合わせ |
+| 構成図 | 30 | 配置・接続・費用計算・格子配置 |
+| 描画 | 25 | SVG 生成・ID 衝突の回避・文字の折り返し |
+| 基準通貨 | 18 | 表示通貨と基準通貨の併記 |
+| 設定ファイル | 4 | `appsettings.json` の妥当性 |
 
-| 分類 | 件数 | 内容 |
-|------|------|------|
-| 構成図の生成 | 23 | 配置・重なり・接続・費用計算・折り返し・階層とグリッドの往復 |
-| USD 併記 | 14 | 両通貨の計算・描画・保存と読み戻し |
-| 描画 / 書き出し | 20 | SVG の妥当性・id 衝突・PNG 解像度と DPI・EMF がベクターであること |
-| SVG / 文字組み | 21 | id 付け替え・寸法解析・折り返し・金額表記 |
-| Azure API | 29 | クエリ組み立て・ページング・エラー処理・アイコン名解析 |
-| SQL Server | 26 | 一覧・絞り込み・代表価格・構成の保存と読み戻し・アイコンの再取り込み |
-| 設定ファイル | 3 | `appsettings.json` が JSON として読め、接続文字列が解釈できる |
+通信はすべて差し替えたハンドラーで行うため、テストの実行に API キーは要りません。
+SQL Server に接続できない環境では、DB を使うテストは理由を示して失敗します
+（`ACS_TEST_SERVER` でサーバー名を変えられます）。
+テスト用 DB は `GcpConfigSimDb_Test` を作って使い、終了時に削除します。
 
 ### 通し検証（Core の機能 ③④⑤⑥ を実際に実行）
 
 ```bash
-dotnet run --project tools/GcpConfigSim.Verify -- build/verify
+dotnet run --project tools/GcpConfigSim.Verify -- <出力フォルダー> [icons] [prices] [app]
 ```
 
-アイコンの取得、価格の更新、構成図の生成、DB 保存、PNG / SVG 書き出しまでを通して実行し、
-`build/verify/` に成果物を残します。特定の工程だけ実行する場合は末尾に `icons` / `prices` を指定します。
+引数を省略するとすべて実行します。API キーが未設定のときは (3) だけ
+`[SKIP]` と表示して見送り、他はそのまま検証します。
 
 ### 画面確認（スクリーンショットの取得）
 
@@ -247,18 +268,8 @@ dotnet run --project tools/GcpConfigSim.Verify -- build/verify
 dotnet run --project tools/GcpConfigSim.UiSmoke -- build/screenshots
 ```
 
-全 6 画面を実際に開いて操作し、`build/screenshots/` に PNG を保存します。
-あわせて、利用者がボタンを押したときにだけ通る次の経路も実機で確認します。
-
-| 確認項目 | 内容 |
-|----------|------|
-| (4) アイコン取得の実行 | 進捗ダイアログ経由で最後まで実行し、取り込み件数を確認 |
-| (3) 価格更新の実行 | 同上。更新履歴に成功が記録されることを確認 |
-| 更新処理の中断 | [中断] を押してから 10 秒以内に停止して閉じることを確認 |
-| 更新処理の失敗通知 | 例外が呼び出し側へ伝わることを確認 |
-| 画面の応答性 | 更新中に UI が 1.5 秒を超えて固まらないことを計測 |
-| (6) 保存と書き出し | 画面から DB 保存・PNG / SVG / EMF 書き出しを行い、読み戻して照合 |
-| クリップボード | [図をコピー] 後に拡張メタファイルとビットマップが載っていること |
+各画面を実際に表示して操作し、`build/screenshots/` に PNG を残します。
+API キーが未設定のときは、(3) の実行に代えて案内画面を確認します。
 
 ---
 
@@ -266,76 +277,78 @@ dotnet run --project tools/GcpConfigSim.UiSmoke -- build/screenshots
 
 ```
 gcp-config-simulator/
-├─ GcpConfigSim.slnx
-├─ db/
-│  ├─ 01_schema.sql          テーブル・ビュー定義
-│  ├─ 02_seed.sql            分類・リージョン・76 サービスのマスター
-│  ├─ 03_migration_emf.sql   既存 DB へ EMF 書き出しを許可する差分
-│  ├─ 04_migration_base_currency.sql  既存 DB へ USD 併記用の列を足す差分
-│  └─ deploy.ps1             配置スクリプト
-├─ src/
-│  ├─ GcpConfigSim.Core/   ドメイン・データアクセス・API 連携・構成図エンジン
-│  │  ├─ Models/             マスター / アイコン / 構成のモデル
-│  │  ├─ Data/               SQL Server へのリポジトリ
-│  │  ├─ GcpApi/           小売価格 API・アイコンパッケージの取得
-│  │  ├─ Diagram/            配置と接続の自動生成
-│  │  └─ Rendering/          SVG 組み立て・ラスタライズ・書き出し
-│  └─ GcpConfigSim.App/    Windows Forms の画面
-├─ tests/GcpConfigSim.Tests/
-├─ tools/
-│  ├─ GcpConfigSim.Verify/   通し検証（コンソール）
-│  └─ GcpConfigSim.UiSmoke/  画面確認とスクリーンショット取得
-├─ build/
-│  ├─ make-icon.ps1               アプリアイコン (app.ico) の生成
-│  ├─ create-shortcut.ps1         発行とデスクトップショートカットの作成
-│  ├─ check-office-paste.ps1      書き出した図の Word / Excel への挿入確認
-│  └─ check-clipboard-paste.ps1   クリップボード経由の Excel 貼り付け確認
-└─ docs/設計書.md
+├── GcpConfigSim.slnx
+├── db/
+│   ├── 01_schema.sql                    テーブル・ビュー・索引
+│   ├── 02_seed.sql                      分類・リージョン・62 サービス
+│   ├── 03_migration_emf.sql             書き出し形式に EMF を追加
+│   ├── 04_migration_base_currency.sql   基準通貨の併記
+│   ├── 05_migration_price_type.sql      price_type を OnDemand に
+│   ├── 06_migration_price_precision.sql 単価の桁を 28,12 に
+│   └── deploy.ps1
+├── src/
+│   ├── GcpConfigSim.Core/
+│   │   ├── GcpApi/      Cloud Billing API・アイコン ZIP の取得と取り込み
+│   │   ├── Data/        リポジトリ
+│   │   ├── Diagram/     構成図の組み立て
+│   │   ├── Models/      モデル
+│   │   └── Rendering/   SVG / PNG / EMF の生成
+│   └── GcpConfigSim.App/
+│       ├── Forms/       画面（ApiKeyForm を含む）
+│       └── appsettings.json
+├── tests/GcpConfigSim.Tests/
+├── tools/
+│   ├── GcpConfigSim.Verify/    通し検証
+│   └── GcpConfigSim.UiSmoke/   画面確認
+├── build/
+│   ├── make-icon.ps1           アプリのアイコン生成
+│   ├── create-shortcut.ps1     発行とショートカット作成
+│   └── screenshots/            画面確認の出力
+└── docs/設計書.md
 ```
 
 ---
 
 ## 利用料の扱いについて
 
-一覧と構成図に表示される金額は、**Azure 小売価格 API が返す公開単価をもとにした概算**です。
+一覧と構成図に表示される金額は、**Cloud Billing Catalog API が返す公開単価をもとにした概算**です。
 
 ```
-月額概算 = 代表メーターの単価 × 月間使用量 × 数量
+月額概算 = 代表 SKU の単価 × m_service.default_monthly_units × ノードの数量
 ```
 
-代表メーターは、表示通貨と USD のそれぞれについて次の順で選びます。
+`default_monthly_units` はサービスごとの既定使用量です（例: 時間課金なら 730 時間、
+ストレージなら 1,000GiB）。詳細画面から変更できます。
 
-1. 選択中リージョンの価格（無ければグローバル課金分）
-2. サービスの**既定の課金単位と一致する**メーター
-3. 既定 SKU と一致するメーター
-4. Spot / 低優先度**でない**メーター
-5. 単価が 0 でないメーター
-6. 最安のメーター
+次のものは含みません。
 
-この順序は、たとえば「1 GB あたりの単価 × 730 時間」のような意味の通らない計算を避けるためのものです。
-初期データの 76 サービスは、すべて実在するメーターの課金単位・SKU 名に合わせてあります。
+- 確約利用割引（CUD）・継続利用割引（SUD）・プリエンプティブ / Spot VM の割引
+- 無料枠、段階料金の 2 段目以降
+- リージョン間・インターネットへの下り通信（`ネットワーク下り(外向き)` を明示的に選んだ場合を除く）
+- 課金単位が複数あるサービスの 2 つ目以降の SKU
+  （例: Cloud SQL は vCPU 時間のみで、メモリとストレージは含みません）
+- 販売パートナー経由の個別契約による割引
 
-両通貨で同じ規則を使うため、同じメーターが選ばれます。
-東日本での実測では、全サービスで JPY / USD の比がおよそ 159.3 で一致しました。
+見積もりの根拠として使う場合は、
+[Google Cloud 料金計算ツール](https://cloud.google.com/products/calculator)
+で再計算してください。
 
-次の点で実際の請求額とは異なります。
+### 金額の桁について
 
-- 段階課金（使うほど単価が下がる区分）を考慮していません
-- 予約インスタンス・Savings Plan・Azure Hybrid Benefit・EA/CSP の割引を含みません
-- 無償利用枠を差し引いていません
-- ライセンス課金のサービス（Microsoft Entra ID など）は小売価格 API に掲載がないため 0 円になります
-
-見積もりの根拠として使う場合は、[Azure 料金計算ツール](https://azure.microsoft.com/ja-jp/pricing/calculator/)
-での確認を併用してください。
+Cloud Billing API は金額を整数部（`units`）と 10 億分の 1 単位の小数部（`nanos`）に
+分けて返します。1 リクエスト 0.0000004 のような単価があるため、
+DB の単価列は `DECIMAL(28,12)` にしてあります。
+`DECIMAL(19,6)` のままだと 0 に丸まり、月額概算まで 0 になります。
 
 ---
 
 ## 出典
 
-| 内容 | URL |
-|------|-----|
-| Azure 小売価格 API | <https://learn.microsoft.com/ja-jp/rest/api/cost-management/retail-prices/azure-retail-prices> |
-| Azure アーキテクチャアイコン | <https://learn.microsoft.com/ja-jp/azure/architecture/icons/> |
+| データ | URL |
+|--------|-----|
+| Cloud Billing Catalog API | <https://cloud.google.com/billing/docs/reference/rest/v1/services.skus/list> |
+| API キーの作成 | <https://cloud.google.com/docs/authentication/api-keys> |
+| Google Cloud 公式アイコン | <https://cloud.google.com/icons> |
 
-アイコンは Microsoft のアイコン利用条件に従ってください（アーキテクチャ図での利用は許諾されていますが、
-改変や製品ロゴとしての利用には制限があります）。
+公式アイコンは Google の利用条件に従ってアーキテクチャ図の中でのみ使用しています。
+アプリ自身のアイコンには使わず、`build/make-icon.ps1` で描いた図柄を使っています。

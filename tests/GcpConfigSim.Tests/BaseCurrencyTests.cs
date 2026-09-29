@@ -9,7 +9,7 @@ namespace GcpConfigSim.Tests;
 
 /// <summary>
 /// 基準通貨 (USD) の併記。
-/// Azure の定価は USD 建てで、円は換算値にあたるため、両方を持ち回って表示する。
+/// Google Cloud の定価は USD 建てで、円は換算値にあたるため、両方を持ち回って表示する。
 /// </summary>
 public class BaseCurrencyModelTests
 {
