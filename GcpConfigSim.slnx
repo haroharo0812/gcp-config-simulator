@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GcpConfigSim.App/GcpConfigSim.App.csproj" />
+    <Project Path="src/GcpConfigSim.Core/GcpConfigSim.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GcpConfigSim.Tests/GcpConfigSim.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/GcpConfigSim.UiSmoke/GcpConfigSim.UiSmoke.csproj" />
+    <Project Path="tools/GcpConfigSim.Verify/GcpConfigSim.Verify.csproj" />
+  </Folder>
+</Solution>
