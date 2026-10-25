@@ -1,0 +1,3149 @@
+{
+ "system": "Google Cloud 構築構成シミュレーション システム",
+ "doc": "システム仕様書",
+ "subtitle": "Google Cloud のサービスと利用料を一覧し、選んだ構成から公式アイコン入りの構成図を自動作成・保存する Windows アプリ",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "Google Cloud 構築構成シミュレーション システム (GcpConfigSim.App / GcpConfigSim.Core・.NET 10)"
+  ],
+  [
+   "動作環境",
+   "Windows 10 / 11・.NET 10・SQL Server 2022 Express"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "blocks": [
+      {
+       "p": "Google Cloud で構築する構成を検討する際に、どのサービスが使えて何ができていくらかかるか、組み合わせるとどういう構成図になり月額いくらになるかを、ローカル環境だけで確かめられるようにする。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務と利用者",
+     "blocks": [
+      {
+       "items": [
+        [
+         "対象業務",
+         "クラウド構成の検討、概算見積もりの下調べ、構成図の作成と資料への貼り付け"
+        ],
+        [
+         "利用者",
+         "構成を検討するインフラ担当者・提案担当者 (Windows PC の単一利用者)"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "範囲",
+     "blocks": [
+      {
+       "h3": "対象"
+      },
+      {
+       "ul": [
+        "機能 (1)〜(6) (第 3 章)",
+        "Cloud Billing Catalog API・公式アイコン配布物からのデータ取得",
+        "SQL Server へのマスター・価格・構成の保存"
+       ]
+      },
+      {
+       "h3": "対象外"
+      },
+      {
+       "ul": [
+        "実際の請求額の算出 (段階課金の 2 段目以降・予約 / 確約利用割引・無償枠・個別契約の割引は含まない)",
+        "クラウドへの実際の構築・デプロイ",
+        "利用者認証・権限管理 (Windows 認証で DB に接続する単一利用者の想定)",
+        "為替換算 (各 API が返した通貨の定価をそのまま表示する)"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "blocks": [
+      {
+       "ul": [
+        "SQL Server 2022 Express 以降が利用でき、db/deploy.ps1 で GcpConfigSimDb を作成済みであること。",
+        "インターネット接続は機能 (3)(4) の実行時だけ使う。 機能 (3) には利用者自身の Cloud Billing API キーが必要である。",
+        "金額は公開単価に基づく概算である。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 390\" width=\"760\" height=\"390\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\"><defs><marker id=\"ar\" markerWidth=\"9\" markerHeight=\"7\" refX=\"8\" refY=\"3.5\" orient=\"auto\"><polygon points=\"0 0, 9 3.5, 0 7\" fill=\"#5b6b7b\"/></marker></defs><rect x=\"0\" y=\"0\" width=\"760\" height=\"390\" fill=\"#ffffff\"/><line x1=\"180\" y1=\"100\" x2=\"180\" y2=\"150\" stroke=\"#5b6b7b\" stroke-width=\"1.4\" marker-end=\"url(#ar)\"/><text x=\"184\" y=\"121\" font-size=\"10.5\" fill=\"#46596b\">SimulatorServices</text><line x1=\"180\" y1=\"240\" x2=\"180\" y2=\"300\" stroke=\"#5b6b7b\" stroke-width=\"1.4\" marker-end=\"url(#ar)\"/><text x=\"184\" y=\"266\" font-size=\"10.5\" fill=\"#46596b\">Microsoft.Data.SqlClient</text><line x1=\"330\" y1=\"184\" x2=\"430\" y2=\"176\" stroke=\"#5b6b7b\" stroke-width=\"1.4\" marker-end=\"url(#ar)\"/><text x=\"384\" y=\"176\" font-size=\"10.5\" fill=\"#46596b\">HTTPS (3)</text><line x1=\"330\" y1=\"210\" x2=\"430\" y2=\"220\" stroke=\"#5b6b7b\" stroke-width=\"1.4\" marker-end=\"url(#ar)\"/><text x=\"384\" y=\"211\" font-size=\"10.5\" fill=\"#46596b\">HTTPS (4)</text><line x1=\"313\" y1=\"240\" x2=\"491\" y2=\"300\" stroke=\"#5b6b7b\" stroke-width=\"1.4\" marker-end=\"url(#ar)\"/><line x1=\"330\" y1=\"65\" x2=\"430\" y2=\"65\" stroke=\"#5b6b7b\" stroke-width=\"1.4\" marker-end=\"url(#ar)\"/><rect x=\"30\" y=\"30\" width=\"300\" height=\"70\" rx=\"7\" fill=\"#e8f0fa\" stroke=\"#8aa1b8\" stroke-width=\"1.2\"/><text x=\"180.0\" y=\"59.0\" font-size=\"13\" text-anchor=\"middle\" fill=\"#1f2d3a\" font-weight=\"bold\">GcpConfigSim.App</text><text x=\"180.0\" y=\"77.0\" font-size=\"10.5\" text-anchor=\"middle\" fill=\"#4a5b6b\">Windows Forms (画面)</text><rect x=\"30\" y=\"150\" width=\"300\" height=\"90\" rx=\"7\" fill=\"#e9f5ee\" stroke=\"#8aa1b8\" stroke-width=\"1.2\"/><text x=\"180.0\" y=\"189.0\" font-size=\"13\" text-anchor=\"middle\" fill=\"#1f2d3a\" font-weight=\"bold\">GcpConfigSim.Core</text><text x=\"180.0\" y=\"207.0\" font-size=\"10.5\" text-anchor=\"middle\" fill=\"#4a5b6b\">Data / GcpApi / Diagram / Rendering</text><rect x=\"30\" y=\"300\" width=\"300\" height=\"60\" rx=\"7\" fill=\"#f6f1e7\" stroke=\"#8aa1b8\" stroke-width=\"1.2\"/><text x=\"180.0\" y=\"324.0\" font-size=\"13\" text-anchor=\"middle\" fill=\"#1f2d3a\" font-weight=\"bold\">SQL Server (.\\SQLEXPRESS)</text><text x=\"180.0\" y=\"342.0\" font-size=\"10.5\" text-anchor=\"middle\" fill=\"#4a5b6b\">GcpConfigSimDb</text><rect x=\"430\" y=\"140\" width=\"300\" height=\"50\" rx=\"7\" fill=\"#f3eef7\" stroke=\"#8aa1b8\" stroke-width=\"1.2\"/><text x=\"580.0\" y=\"159.0\" font-size=\"13\" text-anchor=\"middle\" fill=\"#1f2d3a\" font-weight=\"bold\">Cloud Billing Catalog API</text><text x=\"580.0\" y=\"177.0\" font-size=\"10.5\" text-anchor=\"middle\" fill=\"#4a5b6b\">cloudbilling.googleapis.com</text><rect x=\"430\" y=\"210\" width=\"300\" height=\"50\" rx=\"7\" fill=\"#f3eef7\" stroke=\"#8aa1b8\" stroke-width=\"1.2\"/><text x=\"580.0\" y=\"229.0\" font-size=\"13\" text-anchor=\"middle\" fill=\"#1f2d3a\" font-weight=\"bold\">公式アイコン配布</text><text x=\"580.0\" y=\"247.0\" font-size=\"10.5\" text-anchor=\"middle\" fill=\"#4a5b6b\">cloud.google.com</text><rect x=\"430\" y=\"300\" width=\"300\" height=\"60\" rx=\"7\" fill=\"#f6f1e7\" stroke=\"#8aa1b8\" stroke-width=\"1.2\"/><text x=\"580.0\" y=\"324.0\" font-size=\"13\" text-anchor=\"middle\" fill=\"#1f2d3a\" font-weight=\"bold\">作業フォルダー</text><text x=\"580.0\" y=\"342.0\" font-size=\"10.5\" text-anchor=\"middle\" fill=\"#4a5b6b\">download / icons / exports</text><rect x=\"430\" y=\"30\" width=\"300\" height=\"70\" rx=\"7\" fill=\"#eef3f9\" stroke=\"#8aa1b8\" stroke-width=\"1.2\"/><text x=\"580.0\" y=\"59.0\" font-size=\"13\" text-anchor=\"middle\" fill=\"#1f2d3a\" font-weight=\"bold\">出力</text><text x=\"580.0\" y=\"77.0\" font-size=\"10.5\" text-anchor=\"middle\" fill=\"#4a5b6b\">PNG / SVG / EMF / クリップボード</text></svg>",
+       "cap": "システム構成",
+       "desc": "画面 (GcpConfigSim.App) は SimulatorServices を通じて Core の各リポジトリと更新処理を使う。外部へのアクセスは機能 (3)(4) の実行時だけで、取得結果はすべて SQL Server と作業フォルダーに保持する。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタックと版",
+     "blocks": [
+      {
+       "items": [
+        [
+         "言語・実行環境",
+         "C# (LangVersion latest)・.NET 10 (net10.0-windows)"
+        ],
+        [
+         "画面",
+         "Windows Forms (高 DPI: PerMonitorV2・既定フォント Yu Gothic UI 9pt)"
+        ],
+        [
+         "DB アクセス",
+         "Microsoft.Data.SqlClient 7.1.0 (ADO.NET・SqlBulkCopy・MERGE)"
+        ],
+        [
+         "SVG 描画",
+         "Svg 3.4.8 (SVG のラスタライズと EMF への描画)"
+        ],
+        [
+         "脆弱性対策",
+         "System.Security.Cryptography.Pkcs 10.0.13 を直接参照 (SqlClient が推移的に引き込む 9.0.x の既知の脆弱性を上書き)"
+        ],
+        [
+         "DB",
+         "SQL Server 2022 Express (Windows 認証)"
+        ],
+        [
+         "テスト",
+         "xUnit 2.9.3 (テストプロジェクト)"
+        ]
+       ],
+       "head": "区分"
+      }
+     ]
+    },
+    {
+     "title": "動作環境",
+     "blocks": [
+      {
+       "items": [
+        [
+         "OS",
+         "Windows 10 / 11"
+        ],
+        [
+         ".NET",
+         ".NET 10 SDK (開発時) / ランタイム (実行時)"
+        ],
+        [
+         "DB",
+         "SQL Server 2022 Express 以降、既定インスタンス .\\SQLEXPRESS"
+        ],
+        [
+         "ツール",
+         "sqlcmd (DB 作成)・PowerShell 7 (pwsh、配置スクリプト)"
+        ],
+        [
+         "通信",
+         "HTTPS: cloudbilling.googleapis.com・cloud.google.com"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "ソリューション構成",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "プロジェクト",
+         "種類",
+         "役割"
+        ],
+        "rows": [
+         [
+          "src/GcpConfigSim.App",
+          "WinExe",
+          "画面 (Forms)・設定 (AppConfig・appsettings.json)・起動処理"
+         ],
+         [
+          "src/GcpConfigSim.Core",
+          "ライブラリ",
+          "モデル・リポジトリ・API 連携・構成図エンジン・描画"
+         ],
+         [
+          "tests/GcpConfigSim.Tests",
+          "テスト",
+          "単体・結合テスト (170 件)"
+         ],
+         [
+          "tools/GcpConfigSim.Verify",
+          "Exe",
+          "通し検証 (外部 API を含めて (3)(4)(5)(6) を実行)"
+         ],
+         [
+          "tools/GcpConfigSim.UiSmoke",
+          "Exe",
+          "画面確認とスクリーンショット取得"
+         ]
+        ],
+        "widths": [
+         "55mm",
+         "22mm",
+         "103mm"
+        ]
+       }
+      },
+      {
+       "code": "gcp-config-simulator/\n├─ GcpConfigSim.slnx\n├─ db/            01_schema.sql・02_seed.sql・03〜06_migration_*.sql・deploy.ps1\n├─ src/GcpConfigSim.Core/  Models・Data・GcpApi・Diagram・Rendering・SimulatorServices.cs\n├─ src/GcpConfigSim.App/   Forms・AppConfig.cs・Program.cs・appsettings.json・app.ico・app.manifest\n├─ tests/GcpConfigSim.Tests/\n├─ tools/GcpConfigSim.Verify/・tools/GcpConfigSim.UiSmoke/\n├─ build/         create-shortcut.ps1・make-icon.ps1・screenshots/\n├─ publish/       発行物 (create-shortcut.ps1 が作る)\n└─ docs/          設計書.md・機能説明書.pdf・システム仕様書.pdf"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能 ID",
+         "機能",
+         "主な実装"
+        ],
+        "rows": [
+         [
+          "F-01",
+          "サービス一覧",
+          "ServiceRepository.GetCatalog / MainForm"
+         ],
+         [
+          "F-02",
+          "サービス詳細・編集",
+          "ServiceRepository.GetById / GetPrices / UpdateEditableFields / ServiceDetailForm"
+         ],
+         [
+          "F-03",
+          "最新の利用料に更新",
+          "GcpCatalogUpdater.UpdateAsync / GcpBillingClient"
+         ],
+         [
+          "F-04",
+          "公式アイコン取得",
+          "GcpIconPackageInstaller.InstallLatestAsync / GcpIconPackageClient"
+         ],
+         [
+          "F-05",
+          "構成図の自動作成",
+          "DiagramBuilder.Build / Layout / BuildEdges / DiagramForm"
+         ],
+         [
+          "F-06",
+          "構成の保存・書き出し",
+          "ArchitectureRepository.Save / Load / AddExport, DiagramRenderer.SavePng / SaveSvg / SaveEmf, DiagramClipboard"
+         ],
+         [
+          "F-07",
+          "保存済み構成の管理",
+          "ArchitectureRepository.GetSummaries / Delete / GetExports / ArchitectureListForm"
+         ],
+         [
+          "F-08",
+          "アイコンの閲覧・割り当て",
+          "IconRepository / ServiceRepository.UpdateServiceIcon / IconBrowserForm"
+         ],
+         [
+          "F-09",
+          "更新履歴",
+          "UpdateLogRepository.GetRecent / UpdateHistoryForm"
+         ],
+         [
+          "F-10",
+          "API キーの設定",
+          "ApiKeyForm / MasterRepository.SaveSetting / GcpBillingClient.PingAsync"
+         ]
+        ],
+        "widths": [
+         "18mm",
+         "45mm",
+         "117mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-01 サービス一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "リージョン ID・通貨・分類 ID・キーワード・価格ありのみ"
+         ],
+         [
+          "処理",
+          "v_service_catalog と t_service_price を結合し、サービス × 通貨ごとに代表価格を 1 件選ぶ (7.1 節)。表示通貨と基準通貨 (USD) の代表価格を 1 本のクエリで返す。キーワードは LIKE の部分一致で、% _ [ はエスケープする"
+         ],
+         [
+          "出力",
+          "一覧の行 (サービス・代表 SKU・単価・単位・月額概算・基準通貨の単価と月額・価格件数・アイコン有無)、件数表示"
+         ],
+         [
+          "例外",
+          "DB 例外は「初期化に失敗しました」などで通知する"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-02 サービス詳細・編集",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "サービス ID・リージョン・通貨、編集値 (機能概要・説明・URL・既定 SKU・課金単位・月間使用量・分類・表示)"
+         ],
+         [
+          "処理",
+          "サービスと全価格を読む。価格は課金種別順・課金されるものを先・単価順に並べ先頭 2,000 件を表示。月額概算は一覧と同じ優先順で選んだ価格で計算する。保存時に m_service を更新する"
+         ],
+         [
+          "出力",
+          "画面表示、m_service の更新 (保存時は DialogResult.OK を返し呼び出し元が一覧を読み直す)"
+         ],
+         [
+          "例外",
+          "URL が絶対 URL でない → 入力エラー。保存失敗 → 「保存に失敗しました」"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-03 最新の利用料に更新",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "リージョン・通貨・API キー (m_app_setting.BillingApiKey)・中断トークン"
+         ],
+         [
+          "処理",
+          "API キーの確認 → GET /v1/services (nextPageToken を辿る) → service_name (displayName) と突き合わせ (完全一致、無ければ正規化キー) → サービスごとに GET /v1/services/{id}/skus?currencyCode=… → pricingInfo は effectiveTime が最新、tieredRates は startUsageAmount が最小のものを採る → OnDemand 以外を捨てリージョンで絞る (global は常に採る) → 金額は units + nanos/10^9 → 課金サービスを共有するマスター行すべてに書き込む → SqlBulkCopy + MERGE"
+         ],
+         [
+          "出力",
+          "t_service_price・m_service (自動取り込み分) の更新、t_update_log への記録、結果メッセージ (取得件数・ページ数・追加・更新・スキップ・所要時間)"
+         ],
+         [
+          "例外",
+          "キー未設定 → GcpApiKeyMissingException (設定画面へ誘導)。403 / 429 → 理由を添えて失敗。404 (カタログ無し) → 0 件で次へ。1 サービスの失敗は全体を止めず一部成功 (partial)"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-04 公式アイコン取得",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "作業フォルダー・取得元 URL (m_app_setting)・中断トークン"
+         ],
+         [
+          "処理",
+          "固定 URL の存在を Range: bytes=0-0 の GET で確認し、Last-Modified を版とする → ZIP を保存 (SHA-256) → 展開 → *.svg だけを対象に <名前>/<名前>.svg を表示名・照合キーに分解 → t_icon へ一括投入 → 現行版に設定 → 自動割り当て"
+         ],
+         [
+          "出力",
+          "t_icon_package・t_icon・m_service.icon_id の更新、展開フォルダー、t_update_log"
+         ],
+         [
+          "例外",
+          "同じ版の取り込み直しは、先に m_service の参照を NULL にしてから旧パッケージを消し、取り込み後に割り当て直す。ダウンロード失敗・中断は失敗 / 中断として記録"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-05 構成図の自動作成",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "選択サービス (段・分類順・アイコン・代表単価・基準単価・単位・SKU・既定使用量)・リージョン・通貨・配置方式"
+         ],
+         [
+          "処理",
+          "段 0〜4 を本流として縦に積み、段 5・6 を右の横断帯に置く (1 段最大 5 列、超えると折り返し)。隣り合う本流の段どうしを最寄りのノードで結ぶ (7.4 節)。ノードの月額と合計を計算する"
+         ],
+         [
+          "出力",
+          "Architecture (ノード・接続線・キャンバスの大きさ・帯)"
+         ],
+         [
+          "例外",
+          "選択 0 件 → 「構成図に含めるサービスが選択されていません」"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-06 構成の保存・書き出し",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "Architecture、出力形式 (PNG / SVG / EMF) と保存先"
+         ],
+         [
+          "処理",
+          "DB 保存はヘッダー・ノード・接続線を 1 トランザクションで保存 (更新時はノードと線を消して入れ直し、接続線は連番から node_id へ読み替える)。画像は SVG を 1 本組み立ててから、SVG 保存・PNG (2 倍・192 dpi) ラスタライズ・EMF (EmfPlusDual) 描画に分岐する。書き出し履歴を t_architecture_export に記録する"
+         ],
+         [
+          "出力",
+          "t_architecture / _node / _edge / _export、画像ファイル、クリップボード (CF_ENHMETAFILE + CF_DIB)"
+         ],
+         [
+          "例外",
+          "構成名が空・同名あり → 確認。描画・保存・コピーの失敗 → メッセージで通知"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-07 保存済み構成の管理",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "選択した構成"
+         ],
+         [
+          "処理",
+          "v_architecture_summary の一覧、書き出し履歴の表示、Load (アイコンは COALESCE(ノードの icon_id, サービスの現在の icon_id) で寄せる)、Delete (ON DELETE CASCADE でノード・線・履歴も削除)"
+         ],
+         [
+          "出力",
+          "構成図画面への受け渡し、削除"
+         ],
+         [
+          "例外",
+          "見つからない → 再読込。削除・読込失敗 → 通知"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-08 アイコンの閲覧・割り当て",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "アイコンパッケージ・分類・検索語、(割り当て時) サービス ID"
+         ],
+         [
+          "処理",
+          "t_icon の見出しを読み、SVG を 48px に描画して並べる (描画件数に上限)。割り当て時は m_service.icon_id と icon_key を更新"
+         ],
+         [
+          "出力",
+          "画面表示、m_service の更新"
+         ],
+         [
+          "例外",
+          "割り当て失敗 → 通知"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-09 更新履歴",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "なし"
+         ],
+         [
+          "処理",
+          "t_update_log を新しい順に最大 200 件読む"
+         ],
+         [
+          "出力",
+          "一覧と詳細"
+         ],
+         [
+          "例外",
+          "-"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "F-10 API キーの設定",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "入力",
+          "API キー"
+         ],
+         [
+          "処理",
+          "m_app_setting.BillingApiKey に保存し、services?pageSize=1 を 1 回呼んで到達を確認する。消去は空文字で保存する"
+         ],
+         [
+          "出力",
+          "設定の更新、接続確認の結果"
+         ],
+         [
+          "例外",
+          "空欄 → 入力を促す。到達不可 → 確認点 (API の有効化・キーの制限・プロキシ) を示す"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "158mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "画面",
+         "クラス / ファイル",
+         "役割"
+        ],
+        "rows": [
+         [
+          "SC-01",
+          "メイン画面",
+          "Forms/MainForm.cs",
+          "一覧・絞り込み・選択・各機能の入口"
+         ],
+         [
+          "SC-02",
+          "サービス詳細",
+          "Forms/ServiceDetailForm.cs",
+          "編集と全メーター価格"
+         ],
+         [
+          "SC-03",
+          "構成図",
+          "Forms/DiagramForm.cs (+ DiagramClipboard.cs)",
+          "ノード編集・プレビュー・保存・書き出し"
+         ],
+         [
+          "SC-04",
+          "保存済みの構成",
+          "Forms/ArchitectureListForm.cs",
+          "一覧・開く・削除・書き出し履歴"
+         ],
+         [
+          "SC-05",
+          "公式アイコン一覧 / アイコンの選択",
+          "Forms/IconBrowserForm.cs",
+          "閲覧と割り当て (コンストラクターのサービス ID の有無で切り替え)"
+         ],
+         [
+          "SC-06",
+          "更新履歴",
+          "Forms/UpdateHistoryForm.cs",
+          "(3)(4) の履歴"
+         ],
+         [
+          "SC-07",
+          "進捗ダイアログ",
+          "Forms/UpdateProgressForm.cs",
+          "(3)(4) の実行・進捗・中断"
+         ],
+         [
+          "SC-08",
+          "Cloud Billing API キーの設定",
+          "Forms/ApiKeyForm.cs",
+          "キーの入力・保存・接続確認・消去"
+         ],
+         [
+          "-",
+          "(共通部品)",
+          "Forms/UiHelpers.cs・ServiceGridRow.cs",
+          "グリッドの体裁・金額書式・分割位置の遅延適用・フォルダー / URL を開く、一覧の行モデル"
+         ]
+        ],
+        "widths": [
+         "16mm",
+         "45mm",
+         "62mm",
+         "57mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "遷移元",
+         "遷移先",
+         "契機"
+        ],
+        "rows": [
+         [
+          "SC-01",
+          "SC-02",
+          "一覧の行のダブルクリック (選択列以外)"
+         ],
+         [
+          "SC-02",
+          "SC-05",
+          "[アイコンを変更...]"
+         ],
+         [
+          "SC-01",
+          "SC-07",
+          "(3)(4) の実行"
+         ],
+         [
+          "SC-01",
+          "SC-03",
+          "[(5) 構成図を作成] 等 (選択 1 件以上)"
+         ],
+         [
+          "SC-01",
+          "SC-04",
+          "[保存済み構成]"
+         ],
+         [
+          "SC-04",
+          "SC-03",
+          "[開く] / ダブルクリック"
+         ],
+         [
+          "SC-01",
+          "SC-05",
+          "[データ] > [アイコン一覧を表示] (アイコン取得済みのとき)"
+         ],
+         [
+          "SC-01",
+          "SC-06",
+          "[データ] > [更新履歴]"
+         ],
+         [
+          "SC-01",
+          "SC-08",
+          "[ファイル] > [Cloud Billing API キーの設定] / (3) をキー未設定で実行し [OK]"
+         ]
+        ],
+        "widths": [
+         "20mm",
+         "20mm",
+         "140mm"
+        ]
+       }
+      },
+      {
+       "p": "子画面はすべて ShowDialog によるモーダル表示である。各画面の詳細は機能説明書を参照。"
+      }
+     ]
+    },
+    {
+     "title": "入力項目の検証規則",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "規則"
+        ],
+        "rows": [
+         [
+          "ServiceDetailForm.ドキュメント",
+          "空、または Uri.TryCreate(Absolute) が成功すること"
+         ],
+         [
+          "ServiceDetailForm.機能概要 / 既定 SKU / 課金単位 / URL",
+          "最大 400 / 200 / 60 / 400 文字"
+         ],
+         [
+          "ServiceDetailForm.月間使用量",
+          "0〜100,000,000、小数 4 桁"
+         ],
+         [
+          "DiagramForm.構成名",
+          "空でないこと。同名は確認のうえ別の構成として保存"
+         ],
+         [
+          "DiagramForm.ノードの数値列",
+          "数値として解釈できること (できないとステータスバーに表示し値を戻す)"
+         ],
+         [
+          "DiagramForm.構成から外す",
+          "構成に 1 件以上残ること"
+         ],
+         [
+          "ApiKeyForm.API キー",
+          "空でないこと"
+         ]
+        ],
+        "widths": [
+         "70mm",
+         "110mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "テーブル一覧",
+     "blocks": [
+      {
+       "p": "データベース名は GcpConfigSimDb である。テーブル 12 件・ビュー 2 件 (v_service_catalog / v_architecture_summary) から成る。定義は db/01_schema.sql。"
+      },
+      {
+       "table": {
+        "head": [
+         "テーブル",
+         "区分",
+         "内容",
+         "列数"
+        ],
+        "rows": [
+         [
+          "m_app_setting",
+          "マスター",
+          "API の URL・既定値などの設定 (キーと値)",
+          "4"
+         ],
+         [
+          "m_service_category",
+          "マスター",
+          "サービス分類。構成図の段 (layer_no) を持つ",
+          "7"
+         ],
+         [
+          "m_region",
+          "マスター",
+          "リージョン。'global' はリージョン非依存の課金を表す",
+          "6"
+         ],
+         [
+          "t_icon_package",
+          "トランザクション",
+          "取得した公式アイコンパッケージの版",
+          "9"
+         ],
+         [
+          "t_icon",
+          "トランザクション",
+          "アイコン 1 件 (SVG 本文込み)",
+          "11"
+         ],
+         [
+          "m_service",
+          "マスター",
+          "サービス。日本語の機能概要・詳細説明・既定値・アイコン",
+          "18"
+         ],
+         [
+          "t_service_price",
+          "トランザクション",
+          "メーター (SKU) 単位の価格",
+          "19"
+         ],
+         [
+          "t_update_log",
+          "トランザクション",
+          "機能 (3)(4) の実行履歴",
+          "9"
+         ],
+         [
+          "t_architecture",
+          "トランザクション",
+          "保存した構成のヘッダー",
+          "14"
+         ],
+         [
+          "t_architecture_node",
+          "トランザクション",
+          "構成図のノード (配置座標・費用)",
+          "20"
+         ],
+         [
+          "t_architecture_edge",
+          "トランザクション",
+          "ノード間の接続線",
+          "6"
+         ],
+         [
+          "t_architecture_export",
+          "トランザクション",
+          "PNG / SVG / EMF の書き出し履歴",
+          "6"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         "26mm",
+         "90mm",
+         "14mm"
+        ]
+       }
+      },
+      {
+       "p": "索引: ix_t_icon_key (t_icon: icon_key)、ix_m_service_name (m_service: service_name)、ix_m_service_category (m_service: category_id)、ix_t_service_price_lookup (t_service_price: service_id, region_id, currency_code, price_type)、ix_t_update_log_started (t_update_log: started_at DESC)、ix_t_arch_node_arch (t_architecture_node: architecture_id, layer_no, seq_no)、ix_t_arch_edge_arch (t_architecture_edge: architecture_id)"
+      }
+     ]
+    },
+    {
+     "title": "m_app_setting",
+     "blocks": [
+      {
+       "p": "API の URL・既定値などの設定 (キーと値)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "setting_key",
+          "NVARCHAR(80)",
+          "不可",
+          "PK",
+          "設定キー"
+         ],
+         [
+          "setting_value",
+          "NVARCHAR(400)",
+          "可",
+          "",
+          "設定値"
+         ],
+         [
+          "remarks",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "備考"
+         ],
+         [
+          "updated_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "更新日時（既定 SYSDATETIME()）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "m_service_category",
+     "blocks": [
+      {
+       "p": "サービス分類。構成図の段 (layer_no) を持つ"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "category_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "分類 ID"
+         ],
+         [
+          "category_code",
+          "NVARCHAR(60)",
+          "不可",
+          "UQ",
+          "分類コード (edge / network / compute など)"
+         ],
+         [
+          "category_name",
+          "NVARCHAR(120)",
+          "不可",
+          "",
+          "分類名 (日本語)"
+         ],
+         [
+          "icon_folder",
+          "NVARCHAR(120)",
+          "可",
+          "",
+          "アイコンの分類フォルダー名"
+         ],
+         [
+          "layer_no",
+          "INT",
+          "不可",
+          "",
+          "構成図の段 (0〜6)（既定 2）"
+         ],
+         [
+          "display_order",
+          "INT",
+          "不可",
+          "",
+          "表示順（既定 100）"
+         ],
+         [
+          "is_active",
+          "BIT",
+          "不可",
+          "",
+          "有効フラグ (1=有効)（既定 1）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      },
+      {
+       "p": "検査制約: ck_m_service_category_layer CHECK (layer_no BETWEEN 0 AND 6)"
+      }
+     ]
+    },
+    {
+     "title": "m_region",
+     "blocks": [
+      {
+       "p": "リージョン。'global' はリージョン非依存の課金を表す"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "region_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "リージョン ID"
+         ],
+         [
+          "arm_region_name",
+          "NVARCHAR(60)",
+          "不可",
+          "UQ",
+          "リージョン名 ('global' はグローバル課金)"
+         ],
+         [
+          "region_label",
+          "NVARCHAR(120)",
+          "不可",
+          "",
+          "リージョンの表示名"
+         ],
+         [
+          "geography",
+          "NVARCHAR(60)",
+          "可",
+          "",
+          "地域"
+         ],
+         [
+          "display_order",
+          "INT",
+          "不可",
+          "",
+          "表示順（既定 100）"
+         ],
+         [
+          "is_active",
+          "BIT",
+          "不可",
+          "",
+          "有効フラグ (1=有効)（既定 1）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_icon_package",
+     "blocks": [
+      {
+       "p": "取得した公式アイコンパッケージの版"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "package_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "アイコンパッケージ ID"
+         ],
+         [
+          "version_tag",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "版"
+         ],
+         [
+          "source_url",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "取得元 URL"
+         ],
+         [
+          "file_size",
+          "BIGINT",
+          "不可",
+          "",
+          "ファイルサイズ (バイト)（既定 0）"
+         ],
+         [
+          "icon_count",
+          "INT",
+          "不可",
+          "",
+          "取り込んだアイコン件数（既定 0）"
+         ],
+         [
+          "extract_path",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "展開先フォルダー"
+         ],
+         [
+          "content_hash",
+          "NVARCHAR(64)",
+          "可",
+          "",
+          "SHA-256"
+         ],
+         [
+          "is_current",
+          "BIT",
+          "不可",
+          "",
+          "現行版フラグ（既定 0）"
+         ],
+         [
+          "downloaded_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "取得日時（既定 SYSDATETIME()）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_icon",
+     "blocks": [
+      {
+       "p": "アイコン 1 件 (SVG 本文込み)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "icon_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "アイコン ID"
+         ],
+         [
+          "package_id",
+          "INT",
+          "不可",
+          "FK→t_icon_package / UQ",
+          "アイコンパッケージ ID"
+         ],
+         [
+          "file_name",
+          "NVARCHAR(300)",
+          "不可",
+          "UQ",
+          "SVG ファイル名"
+         ],
+         [
+          "icon_folder",
+          "NVARCHAR(120)",
+          "不可",
+          "UQ",
+          "アイコンの分類フォルダー名（既定 N''）"
+         ],
+         [
+          "icon_number",
+          "NVARCHAR(20)",
+          "可",
+          "",
+          "ファイル名先頭の番号"
+         ],
+         [
+          "icon_key",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "照合キー (小文字・ハイフン区切り)"
+         ],
+         [
+          "icon_title",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "アイコンの表示名"
+         ],
+         [
+          "svg_content",
+          "NVARCHAR(MAX)",
+          "可",
+          "",
+          "SVG 本文"
+         ],
+         [
+          "file_path",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "ファイルの保存先パス"
+         ],
+         [
+          "content_hash",
+          "NVARCHAR(64)",
+          "可",
+          "",
+          "SHA-256"
+         ],
+         [
+          "created_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "作成日時（既定 SYSDATETIME()）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "m_service",
+     "blocks": [
+      {
+       "p": "サービス。日本語の機能概要・詳細説明・既定値・アイコン"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "service_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "サービス ID"
+         ],
+         [
+          "service_code",
+          "NVARCHAR(160)",
+          "不可",
+          "UQ",
+          "サービスコード (スラグ・一意)"
+         ],
+         [
+          "service_name",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "Cloud Billing の課金サービスの表示名 (displayName。更新時に API のサービス一覧と突き合わせる)"
+         ],
+         [
+          "display_name_ja",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "表示名"
+         ],
+         [
+          "category_id",
+          "INT",
+          "不可",
+          "FK→m_service_category",
+          "分類 ID"
+         ],
+         [
+          "service_family",
+          "NVARCHAR(100)",
+          "可",
+          "",
+          "提供カテゴリ (API の分類)"
+         ],
+         [
+          "summary",
+          "NVARCHAR(400)",
+          "可",
+          "",
+          "機能概要"
+         ],
+         [
+          "description",
+          "NVARCHAR(MAX)",
+          "可",
+          "",
+          "説明"
+         ],
+         [
+          "doc_url",
+          "NVARCHAR(400)",
+          "可",
+          "",
+          "公式ドキュメント URL"
+         ],
+         [
+          "icon_key",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "照合キー (小文字・ハイフン区切り)"
+         ],
+         [
+          "icon_id",
+          "INT",
+          "可",
+          "FK→t_icon",
+          "アイコン ID"
+         ],
+         [
+          "default_sku",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "既定 SKU (代表価格の選択に使う)"
+         ],
+         [
+          "default_unit",
+          "NVARCHAR(60)",
+          "可",
+          "",
+          "既定の課金単位 (代表価格の選択に使う)"
+         ],
+         [
+          "default_monthly_units",
+          "DECIMAL(18,4)",
+          "不可",
+          "",
+          "既定の月間使用量（既定 1）"
+         ],
+         [
+          "is_seed",
+          "BIT",
+          "不可",
+          "",
+          "初期データ由来フラグ (0=自動取り込み)（既定 0）"
+         ],
+         [
+          "is_active",
+          "BIT",
+          "不可",
+          "",
+          "有効フラグ (1=有効)（既定 1）"
+         ],
+         [
+          "created_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "作成日時（既定 SYSDATETIME()）"
+         ],
+         [
+          "updated_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "更新日時（既定 SYSDATETIME()）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_service_price",
+     "blocks": [
+      {
+       "p": "メーター (SKU) 単位の価格"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "price_id",
+          "BIGINT",
+          "不可",
+          "PK / IDENTITY",
+          "価格 ID"
+         ],
+         [
+          "service_id",
+          "INT",
+          "不可",
+          "FK→m_service / UQ",
+          "サービス ID"
+         ],
+         [
+          "region_id",
+          "INT",
+          "不可",
+          "FK→m_region / UQ",
+          "リージョン ID"
+         ],
+         [
+          "meter_id",
+          "NVARCHAR(60)",
+          "不可",
+          "UQ",
+          "SKU の ID（既定 N''）"
+         ],
+         [
+          "meter_name",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "メーター名"
+         ],
+         [
+          "sku_name",
+          "NVARCHAR(200)",
+          "不可",
+          "UQ",
+          "SKU 名（既定 N''）"
+         ],
+         [
+          "product_name",
+          "NVARCHAR(300)",
+          "可",
+          "",
+          "製品名"
+         ],
+         [
+          "arm_sku_name",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "ARM SKU 名"
+         ],
+         [
+          "price_type",
+          "NVARCHAR(40)",
+          "不可",
+          "UQ",
+          "課金種別（既定 N'OnDemand'）"
+         ],
+         [
+          "reservation_term",
+          "NVARCHAR(40)",
+          "不可",
+          "UQ",
+          "予約期間 (無ければ空文字)（既定 N''）"
+         ],
+         [
+          "unit_of_measure",
+          "NVARCHAR(60)",
+          "可",
+          "",
+          "課金単位"
+         ],
+         [
+          "retail_price",
+          "DECIMAL(28,12)",
+          "不可",
+          "",
+          "単価 (小売)（既定 0）"
+         ],
+         [
+          "unit_price",
+          "DECIMAL(28,12)",
+          "不可",
+          "",
+          "単価（既定 0）"
+         ],
+         [
+          "currency_code",
+          "NCHAR(3)",
+          "不可",
+          "UQ",
+          "通貨コード（既定 N'JPY'）"
+         ],
+         [
+          "tier_minimum_units",
+          "DECIMAL(28,12)",
+          "不可",
+          "",
+          "段階課金の開始数量（既定 0）"
+         ],
+         [
+          "is_primary_region",
+          "BIT",
+          "不可",
+          "",
+          "主リージョンフラグ（既定 0）"
+         ],
+         [
+          "effective_start",
+          "DATETIME2(0)",
+          "可",
+          "",
+          "適用開始日"
+         ],
+         [
+          "source",
+          "NVARCHAR(30)",
+          "不可",
+          "",
+          "取得元 (seed / api)（既定 N'seed'）"
+         ],
+         [
+          "fetched_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "取得日時（既定 SYSDATETIME()）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_update_log",
+     "blocks": [
+      {
+       "p": "機能 (3)(4) の実行履歴"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "log_id",
+          "BIGINT",
+          "不可",
+          "PK / IDENTITY",
+          "履歴 ID"
+         ],
+         [
+          "update_type",
+          "NVARCHAR(40)",
+          "不可",
+          "",
+          "種別 (price / service / icon)"
+         ],
+         [
+          "status",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "状態 (success / partial / failed / canceled)"
+         ],
+         [
+          "started_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "開始日時"
+         ],
+         [
+          "finished_at",
+          "DATETIME2(0)",
+          "可",
+          "",
+          "終了日時"
+         ],
+         [
+          "added_count",
+          "INT",
+          "不可",
+          "",
+          "追加件数（既定 0）"
+         ],
+         [
+          "updated_count",
+          "INT",
+          "不可",
+          "",
+          "更新件数（既定 0）"
+         ],
+         [
+          "skipped_count",
+          "INT",
+          "不可",
+          "",
+          "対象外件数（既定 0）"
+         ],
+         [
+          "message",
+          "NVARCHAR(MAX)",
+          "可",
+          "",
+          "結果メッセージ"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_architecture",
+     "blocks": [
+      {
+       "p": "保存した構成のヘッダー"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "architecture_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "構成 ID"
+         ],
+         [
+          "architecture_name",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "構成名"
+         ],
+         [
+          "description",
+          "NVARCHAR(MAX)",
+          "可",
+          "",
+          "説明"
+         ],
+         [
+          "region_id",
+          "INT",
+          "可",
+          "FK→m_region",
+          "リージョン ID"
+         ],
+         [
+          "currency_code",
+          "NCHAR(3)",
+          "不可",
+          "",
+          "通貨コード（既定 N'JPY'）"
+         ],
+         [
+          "base_currency_code",
+          "NCHAR(3)",
+          "不可",
+          "",
+          "基準通貨 (USD)（既定 N'USD'）"
+         ],
+         [
+          "layout_mode",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "配置方式 (layered / grid)（既定 N'layered'）"
+         ],
+         [
+          "canvas_width",
+          "INT",
+          "不可",
+          "",
+          "キャンバス幅 (px)（既定 1600）"
+         ],
+         [
+          "canvas_height",
+          "INT",
+          "不可",
+          "",
+          "キャンバス高さ (px)（既定 1000）"
+         ],
+         [
+          "monthly_total",
+          "DECIMAL(19,2)",
+          "不可",
+          "",
+          "月額概算合計 (表示通貨)（既定 0）"
+         ],
+         [
+          "base_monthly_total",
+          "DECIMAL(19,2)",
+          "不可",
+          "",
+          "月額概算合計 (基準通貨)（既定 0）"
+         ],
+         [
+          "created_by",
+          "NVARCHAR(100)",
+          "可",
+          "",
+          "作成者 (Windows ユーザー名)"
+         ],
+         [
+          "created_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "作成日時（既定 SYSDATETIME()）"
+         ],
+         [
+          "updated_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "更新日時（既定 SYSDATETIME()）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_architecture_node",
+     "blocks": [
+      {
+       "p": "構成図のノード (配置座標・費用)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "node_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "ノード ID"
+         ],
+         [
+          "architecture_id",
+          "INT",
+          "不可",
+          "FK→t_architecture",
+          "構成 ID"
+         ],
+         [
+          "service_id",
+          "INT",
+          "不可",
+          "FK→m_service",
+          "サービス ID"
+         ],
+         [
+          "node_label",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "表示名"
+         ],
+         [
+          "layer_no",
+          "INT",
+          "不可",
+          "",
+          "構成図の段 (0〜6)（既定 2）"
+         ],
+         [
+          "seq_no",
+          "INT",
+          "不可",
+          "",
+          "連番（既定 0）"
+         ],
+         [
+          "pos_x",
+          "INT",
+          "不可",
+          "",
+          "X 座標 (px)（既定 0）"
+         ],
+         [
+          "pos_y",
+          "INT",
+          "不可",
+          "",
+          "Y 座標 (px)（既定 0）"
+         ],
+         [
+          "width",
+          "INT",
+          "不可",
+          "",
+          "幅 (px)（既定 190）"
+         ],
+         [
+          "height",
+          "INT",
+          "不可",
+          "",
+          "高さ (px)（既定 120）"
+         ],
+         [
+          "quantity",
+          "DECIMAL(18,4)",
+          "不可",
+          "",
+          "数量（既定 1）"
+         ],
+         [
+          "monthly_units",
+          "DECIMAL(18,4)",
+          "不可",
+          "",
+          "月間使用量（既定 1）"
+         ],
+         [
+          "unit_price",
+          "DECIMAL(28,12)",
+          "不可",
+          "",
+          "単価（既定 0）"
+         ],
+         [
+          "base_unit_price",
+          "DECIMAL(28,12)",
+          "不可",
+          "",
+          "単価 (基準通貨)（既定 0）"
+         ],
+         [
+          "unit_of_measure",
+          "NVARCHAR(60)",
+          "可",
+          "",
+          "課金単位"
+         ],
+         [
+          "sku_name",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "SKU 名"
+         ],
+         [
+          "monthly_cost",
+          "DECIMAL(19,2)",
+          "不可",
+          "",
+          "月額 (表示通貨)（既定 0）"
+         ],
+         [
+          "base_monthly_cost",
+          "DECIMAL(19,2)",
+          "不可",
+          "",
+          "月額 (基準通貨)（既定 0）"
+         ],
+         [
+          "icon_id",
+          "INT",
+          "可",
+          "",
+          "アイコン ID"
+         ],
+         [
+          "note",
+          "NVARCHAR(400)",
+          "可",
+          "",
+          "備考"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_architecture_edge",
+     "blocks": [
+      {
+       "p": "ノード間の接続線"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "edge_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "接続線 ID"
+         ],
+         [
+          "architecture_id",
+          "INT",
+          "不可",
+          "FK→t_architecture",
+          "構成 ID"
+         ],
+         [
+          "from_node_id",
+          "INT",
+          "不可",
+          "",
+          "接続元ノード ID"
+         ],
+         [
+          "to_node_id",
+          "INT",
+          "不可",
+          "",
+          "接続先ノード ID"
+         ],
+         [
+          "edge_label",
+          "NVARCHAR(120)",
+          "可",
+          "",
+          "線のラベル"
+         ],
+         [
+          "edge_style",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "線種 (solid / dashed)（既定 N'solid'）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      },
+      {
+       "p": "検査制約: ck_t_arch_edge_style CHECK (edge_style IN (N'solid', N'dashed')) / ck_t_arch_edge_self CHECK (from_node_id <> to_node_id)"
+      }
+     ]
+    },
+    {
+     "title": "t_architecture_export",
+     "blocks": [
+      {
+       "p": "PNG / SVG / EMF の書き出し履歴"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "export_id",
+          "INT",
+          "不可",
+          "PK / IDENTITY",
+          "書き出し ID"
+         ],
+         [
+          "architecture_id",
+          "INT",
+          "不可",
+          "FK→t_architecture",
+          "構成 ID"
+         ],
+         [
+          "export_format",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "形式 (PNG / SVG / EMF)"
+         ],
+         [
+          "file_path",
+          "NVARCHAR(500)",
+          "不可",
+          "",
+          "ファイルの保存先パス"
+         ],
+         [
+          "file_size",
+          "BIGINT",
+          "不可",
+          "",
+          "ファイルサイズ (バイト)（既定 0）"
+         ],
+         [
+          "exported_at",
+          "DATETIME2(0)",
+          "不可",
+          "",
+          "書き出し日時（既定 SYSDATETIME()）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "30mm",
+         "12mm",
+         "32mm",
+         "68mm"
+        ]
+       }
+      },
+      {
+       "p": "検査制約: ck_t_arch_export_format CHECK (export_format IN (N'PNG', N'SVG', N'EMF'))"
+      }
+     ]
+    },
+    {
+     "title": "リレーション",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "関係",
+         "キー・備考"
+        ],
+        "rows": [
+         [
+          "m_service_category 1 — n m_service",
+          "category_id"
+         ],
+         [
+          "t_icon_package 1 — n t_icon",
+          "package_id (ON DELETE CASCADE)"
+         ],
+         [
+          "t_icon 1 — n m_service",
+          "icon_id (NULL 可)"
+         ],
+         [
+          "m_service 1 — n t_service_price",
+          "service_id (ON DELETE CASCADE)"
+         ],
+         [
+          "m_region 1 — n t_service_price",
+          "region_id"
+         ],
+         [
+          "m_region 1 — n t_architecture",
+          "region_id"
+         ],
+         [
+          "t_architecture 1 — n t_architecture_node / _edge / _export",
+          "architecture_id (ON DELETE CASCADE)"
+         ],
+         [
+          "m_service 1 — n t_architecture_node",
+          "service_id"
+         ],
+         [
+          "t_architecture_node — t_architecture_edge",
+          "from_node_id / to_node_id (外部キーは張らない。保存時に連番から読み替える)"
+         ],
+         [
+          "t_architecture_node.icon_id",
+          "外部キーは張らない (アイコンの取り込み直しで消えても読み込み時にサービスのアイコンへ寄せる)"
+         ]
+        ],
+        "widths": [
+         "85mm",
+         "95mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "初期データ",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "対象",
+         "内容"
+        ],
+        "rows": [
+         [
+          "分類 (m_service_category)",
+          "17 件: edge エッジ / コンテンツ配信 (段 0) / network ネットワーク (段 1) / compute コンピューティング (段 2) / container コンテナー (段 2) / web Web / アプリケーション (段 2) / database データベース (段 3) / storage ストレージ (段 3) / analytics 分析 / データ基盤 (段 3) / integration 統合 / メッセージング (段 4) / ai AI / 機械学習 (段 4) / iot IoT (段 4) / identity ID / アクセス管理 (段 5) / security セキュリティ (段 5) / management 管理 / ガバナンス (段 6) / devops DevOps / 開発者ツール (段 6) / hybrid ハイブリッド / 移行 (段 6) / other その他 (自動取り込み) (段 2)"
+         ],
+         [
+          "リージョン (m_region)",
+          "10 件: asia-northeast1 東京 / asia-northeast2 大阪 / asia-northeast3 ソウル / asia-southeast1 シンガポール / australia-southeast1 シドニー / us-central1 アイオワ / us-east1 サウスカロライナ / europe-west1 ベルギー / europe-west4 オランダ / global グローバル (地域非依存)"
+         ],
+         [
+          "サービス (m_service)",
+          "62 件 (日本語の機能概要・説明・URL・icon_key・既定 SKU・課金単位・既定使用量付き)"
+         ],
+         [
+          "設定 (m_app_setting)",
+          "8 件 (第 9 章)"
+         ]
+        ],
+        "widths": [
+         "45mm",
+         "135mm"
+        ]
+       }
+      },
+      {
+       "p": "02_seed.sql は MERGE で投入するため、-SeedOnly で流し直しても取得済みの価格・アイコン・構成は残る。 登録済みの API キーも上書きしない。"
+      }
+     ]
+    },
+    {
+     "title": "ファイル形式と保存先",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "内容"
+        ],
+        "rows": [
+         [
+          "appsettings.json",
+          "ConnectionString / WorkRoot / DefaultRegion / DefaultCurrency (付録・第 9 章)"
+         ],
+         [
+          "<WorkRoot>/download/*.zip",
+          "取得したアイコン ZIP"
+         ],
+         [
+          "<WorkRoot>/icons/<版>/**.svg",
+          "展開したアイコン (DB にも SVG 本文を保持)"
+         ],
+         [
+          "PNG",
+          "2 倍解像度・192 dpi を記録"
+         ],
+         [
+          "SVG",
+          "UTF-8 (BOM なし)・XML 宣言付き。公式アイコンは入れ子の <svg> で埋め込み、id に接頭辞を付ける"
+         ],
+         [
+          "EMF",
+          "EmfType.EmfPlusDual のベクター"
+         ]
+        ],
+        "widths": [
+         "55mm",
+         "125mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "外部 API・配布物",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "メソッド",
+         "URL",
+         "用途"
+        ],
+        "rows": [
+         [
+          "GET",
+          "https://cloudbilling.googleapis.com/v1/services?pageSize=500&key=<API キー>",
+          "課金サービスの一覧 (nextPageToken で継続)"
+         ],
+         [
+          "GET",
+          "https://cloudbilling.googleapis.com/v1/services/<serviceId>/skus?currencyCode=<通貨>&key=<API キー>",
+          "SKU と価格 (units + nanos)"
+         ],
+         [
+          "GET (Range: bytes=0-0)",
+          "https://cloud.google.com/static/icons/files/google-cloud-icons.zip",
+          "アイコン ZIP (Last-Modified を版とする)"
+         ]
+        ],
+        "widths": [
+         "24mm",
+         "96mm",
+         "60mm"
+        ]
+       }
+      },
+      {
+       "p": "HTTP クライアントは HttpClient。API キーは URL の key パラメーターで渡し、ログやメッセージには出さない。"
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "対象",
+         "引数・オプション"
+        ],
+        "rows": [
+         [
+          "GcpConfigSim.App.exe",
+          "引数なし。設定は実行ファイルと同じ場所の appsettings.json"
+         ],
+         [
+          "tools/GcpConfigSim.Verify",
+          "dotnet run --project tools/GcpConfigSim.Verify -- <出力フォルダー> [icons] [prices] [app]。省略時はすべて実行。環境変数 ACS_CONNSTR で接続文字列を変えられる"
+         ],
+         [
+          "tools/GcpConfigSim.UiSmoke",
+          "dotnet run --project tools/GcpConfigSim.UiSmoke -- <出力フォルダー>。環境変数 ACS_CONNSTR で接続文字列を変えられる"
+         ],
+         [
+          "db/deploy.ps1",
+          "-Server (既定 .\\SQLEXPRESS) / -Database (既定 GcpConfigSimDb) / -SeedOnly (マスターだけ再投入) / -Force (確認なしで作り直す)"
+         ],
+         [
+          "build/create-shortcut.ps1",
+          "-Name (既定「Google Cloud 構築構成シミュレーター」) / -NoPublish (発行済みを使う) / -Remove (削除)"
+         ],
+         [
+          "build/make-icon.ps1",
+          "-OutPath (既定 src/GcpConfigSim.App/app.ico)"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         "130mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "その他のインターフェース",
+     "blocks": [
+      {
+       "items": [
+        [
+         "クリップボード",
+         "Win32 SetClipboardData で CF_ENHMETAFILE と CF_DIB を同時に載せる (OpenClipboard にフォームのハンドルを渡す)"
+        ],
+        [
+         "シェル",
+         "作業フォルダー・展開先・保存先をエクスプローラーで開き、URL を既定のブラウザーで開く"
+        ]
+       ],
+       "head": "IF"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "代表価格の選択",
+     "blocks": [
+      {
+       "p": "t_service_price を service_id・currency_code ごとに ROW_NUMBER() で順位付けし、1 位を代表価格とする。対象は従量課金 (price_type = 'OnDemand') で予約期間が空の行である。"
+      },
+      {
+       "table": {
+        "head": [
+         "順",
+         "条件",
+         "理由"
+        ],
+        "rows": [
+         [
+          "1",
+          "default_unit と課金単位が一致",
+          "グローバル課金サービスが同じリージョンに別単位の行を持つことがあるため、単位を最優先にする"
+         ],
+         [
+          "2",
+          "選択リージョンの価格",
+          "地域の価格を優先"
+         ],
+         [
+          "3",
+          "default_sku と SKU が一致 (末尾一致も可)",
+          "SKU 名にリージョン接頭辞 (APN1- など) が付くため LIKE '%' + default_sku も一致とする"
+         ],
+         [
+          "4",
+          "SKU 名に Spot / Low Priority を含まない",
+          "割引後の価格を代表にしない"
+         ],
+         [
+          "5",
+          "単価が 0 でない",
+          "無償枠を代表にしない"
+         ],
+         [
+          "6",
+          "単価が安い順 → SKU 名",
+          "残りから決定的に選ぶ"
+         ]
+        ],
+        "widths": [
+         "10mm",
+         "65mm",
+         "105mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "月額の計算",
+     "blocks": [
+      {
+       "code": "ノードの月額 = 単価 × 月間使用量 × 数量   (小数第 2 位で四捨五入、MidpointRounding.AwayFromZero)\n構成の月額   = 全ノードの月額の合計\n基準通貨の月額も同じ式で別に計算する"
+      },
+      {
+       "p": "銀行家丸めでは 0.005 が 0.00 になり「使っているのに 0 円」が起きるため AwayFromZero を使う。月額換算の時間数は HoursPerMonth (730)。"
+      }
+     ]
+    },
+    {
+     "title": "価格更新の詳細",
+     "blocks": [
+      {
+       "ul": [
+        "課金サービスを共有するマスター行: Networking = VPC / Cloud NAT / ネットワーク下り (外向き)、Compute Engine = Compute Engine / Persistent Disk。",
+        "金額は units + (decimal)nanos / 1,000,000,000 で計算する (double の誤差を避ける)。単価は DECIMAL(28,12)。",
+        "指定と違う通貨で返った行は採らない。表示通貨と基準通貨 (USD) を別々に取り込む。",
+        "選択リージョンと global の両方に出る SKU はリージョン側に入れる。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "構成図の配置と接続",
+     "blocks": [
+      {
+       "ul": [
+        "ノードは幅 190 × 高さ 116 px、間隔 24 / 22 px、アイコン 40 px。1 段最大 5 列。余白 36 px、題名 74 px、帯の見出し 30 px、帯の内側 16 px、帯の間隔 44 px、横断帯の幅 246 px、凡例 54 px。",
+        "段 0〜4 を本流として縦に積み、段 5・6 を右側の横断帯に縦に並べる。帯は角丸の矩形で段名を付ける。キャンバスの大きさは配置結果から決める。",
+        "接続: (1) 上段の各ノードから横位置が最も近い下段ノードへ 1 本、(2) 入力線の無い下段ノードには最も近い上段ノードから 1 本、(3) 重複を除く。横断帯へは線を引かない。",
+        "グリッド配置は並べ方だけを変え、layer_no は書き換えない (階層配置へ戻せるようにするため)。接続線は描かない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "SVG の組み立てと描画",
+     "blocks": [
+      {
+       "ul": [
+        "Architecture → SvgDiagramWriter.Compose() で SVG 文字列を 1 本作り、画面プレビュー・PNG・SVG・EMF すべてがこれを通る (見た目が一致する)。",
+        "公式アイコンの SVG は入れ子の <svg> で埋め込み、SvgIdRewriter で id=\"x\" と url(#x) / href=\"#x\" / xlink:href=\"#x\" にノード単位の接頭辞を付けて衝突を避ける。",
+        "SVG には自動折り返しが無いため TextLayout が全角 1.0・半角 0.55 文字幅で概算して行を分け、上限行数を超える分は「…」で切る。",
+        "ラスタライズの上限は 40,000,000 ピクセル。PNG は 2 倍で描き 192 dpi を記録する (Office に同じ物理サイズで貼られる)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "長時間処理と状態",
+     "blocks": [
+      {
+       "ul": [
+        "(3)(4) は UpdateProgressForm.RunAsync に処理を渡して実行し、Core 側は ConfigureAwait(false) で UI スレッドを塞がない。",
+        "t_update_log.status は success / partial / failed / canceled。開始時に行を作り、終了時に件数とメッセージを書き込む。",
+        "構成図画面は変更があると未保存状態 (タイトル末尾に *) になり、保存で解除する。プレビューの再描画は 250 ms のタイマーでまとめ、倍率の変化が 1% 未満なら描き直さない。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能要件",
+   "sections": [
+    {
+     "title": "性能",
+     "blocks": [
+      {
+       "ul": [
+        "価格更新はサービス単位に SKU を辿るため数分かかる (1 サービス 5,000 SKU で打ち切り)。",
+        "アイコン取得は約 2.2 MB・216 件で 10 秒前後 (README の記載)。",
+        "サービス詳細の価格表示は先頭 2,000 件。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "セキュリティ",
+     "blocks": [
+      {
+       "ul": [
+        "DB へは Windows 認証 (Integrated Security) で接続し、パスワードを持たない。接続文字列は TrustServerCertificate=true。",
+        "SQL はすべてパラメーター化し、LIKE のワイルドカードは文字としてエスケープする。",
+        "ZIP 展開時はエントリのパスから .. を除き、展開先の外へ書き出さない。",
+        "利用者認証・権限管理は持たない (ローカルの単一利用者を想定)。",
+        "推移的依存の脆弱性 (System.Security.Cryptography.Pkcs 9.0.x) を修正版の直接参照で上書きしている。",
+        "Cloud Billing API キーは m_app_setting に平文で保存する。画面は伏せ字で、[接続設定] では設定済みか否かだけを示し値は出さない。キーには API の制限 (Cloud Billing API のみ) を付けることを画面で推奨している。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "ログとエラー処理",
+     "blocks": [
+      {
+       "ul": [
+        "(3)(4) の実行結果は t_update_log に残り、更新履歴画面で確かめられる。ファイルへのログ出力は無い。",
+        "処理されなかった例外は Application.ThreadException と AppDomain.UnhandledException で受け、「想定外のエラーが発生しました」を表示する。",
+        "画面の操作で起きた例外は各画面でメッセージボックスに表示する。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "可用性・保守性",
+     "blocks": [
+      {
+       "ul": [
+        "取得済みのデータはすべて DB に保持するため、(3)(4) 以外はオフラインで動く。アイコンは SVG 本文を DB に持つので、展開フォルダーが失われても構成図を再描画できる。",
+        "SQL Server Express が新しい DB を AUTO_CLOSE ON で作るため、01_schema.sql で OFF にしている。",
+        "既存 DB への変更は差分の移行スクリプト (03 以降) で行い、何度流しても同じ結果になる。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "appsettings.json",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "ConnectionString",
+          "Server=.\\\\SQLEXPRESS;Database=GcpConfigSimDb;Integrated Security=true;TrustServerCertificate=true;",
+          "接続文字列 (資格情報は含まない)。JSON では \\ を \\\\ と書く"
+         ],
+         [
+          "WorkRoot",
+          "\"\"",
+          "作業フォルダー。空なら %LOCALAPPDATA%\\GcpConfigSim"
+         ],
+         [
+          "DefaultRegion",
+          "asia-northeast1",
+          "既定リージョン"
+         ],
+         [
+          "DefaultCurrency",
+          "JPY",
+          "既定通貨"
+         ]
+        ],
+        "widths": [
+         "35mm",
+         "75mm",
+         "70mm"
+        ]
+       }
+      },
+      {
+       "p": "AppConfig.Load は大文字小文字を区別せず、コメントと末尾のカンマを許す。ファイルが無ければ既定値を使い、壊れていれば起動時にエラーとする。"
+      }
+     ]
+    },
+    {
+     "title": "m_app_setting",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "rows": [
+         [
+          "BillingApiBaseUrl",
+          "https://cloudbilling.googleapis.com/v1",
+          "Cloud Billing Catalog API のエンドポイント"
+         ],
+         [
+          "BillingApiKey",
+          "(空)",
+          "Cloud Billing API の API キー。未設定だと (3) を実行できない。平文で保存される"
+         ],
+         [
+          "IconZipUrl",
+          "https://cloud.google.com/static/icons/files/google-cloud-icons.zip",
+          "公式アイコン ZIP の URL"
+         ],
+         [
+          "DefaultCurrency",
+          "JPY",
+          "既定の通貨コード"
+         ],
+         [
+          "BaseCurrency",
+          "USD",
+          "併記する基準通貨 (Google の定価は USD 建て)"
+         ],
+         [
+          "DefaultRegion",
+          "asia-northeast1",
+          "既定のリージョン"
+         ],
+         [
+          "HoursPerMonth",
+          "730",
+          "月額換算に用いる時間数"
+         ],
+         [
+          "MaxSkusPerService",
+          "5000",
+          "1 サービスあたりに取り込む SKU の上限"
+         ]
+        ],
+        "widths": [
+         "40mm",
+         "68mm",
+         "72mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルド",
+     "blocks": [
+      {
+       "code": "dotnet build GcpConfigSim.slnx\ndotnet run --project src/GcpConfigSim.App"
+      }
+     ]
+    },
+    {
+     "title": "データベースの配置",
+     "blocks": [
+      {
+       "items": [
+        [
+         "初回構築",
+         "pwsh -File db/deploy.ps1 (01_schema.sql でテーブルを作り直し、02_seed.sql でマスターを投入)。2 回目以降は作り直しの確認を求める"
+        ],
+        [
+         "マスターだけ更新",
+         "pwsh -File db/deploy.ps1 -SeedOnly (取得済みの価格・アイコン・構成は残る)"
+        ],
+        [
+         "既存 DB の移行",
+         "03_migration_emf.sql・04_migration_base_currency.sql・05_migration_price_type.sql (price_type を OnDemand に)・06_migration_price_precision.sql (単価を DECIMAL(28,12) に)"
+        ],
+        [
+         "sqlcmd のオプション",
+         "-E (Windows 認証) -b (エラーで中断) -I (QUOTED_IDENTIFIER ON) -f 65001 (UTF-8) -v DbName=<DB 名>"
+        ]
+       ],
+       "head": "作業"
+      }
+     ]
+    },
+    {
+     "title": "発行とショートカット",
+     "blocks": [
+      {
+       "p": "pwsh -File build/create-shortcut.ps1 は Release 構成で publish/ に発行し、build/make-icon.ps1 でアプリ用アイコン (公式アイコンは製品のアイコンに使えないため自前の図柄) を作り、デスクトップに「Google Cloud 構築構成シミュレーター.lnk」を作る。作業フォルダーは publish (appsettings.json を同じ場所から読むため)。"
+      }
+     ]
+    },
+    {
+     "title": "運用",
+     "blocks": [
+      {
+       "ul": [
+        "初回は (4) → (3) の順でデータを取り込む。以後は必要に応じて (3) を実行し最新の価格に更新する。",
+        "バックアップは SQL Server の通常の手順で GcpConfigSimDb を対象に行う (アプリにバックアップ機能は無い)。作業フォルダーの ZIP と展開物は (4) で再取得できる。",
+        "01_schema.sql を流し直すと取得済みデータと保存済み構成が消えるため、マスター更新には -SeedOnly を使う。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "自動テスト",
+     "blocks": [
+      {
+       "p": "tests/GcpConfigSim.Tests (xUnit) の [Fact] と [InlineData] を数えると 170 件である。"
+      },
+      {
+       "table": {
+        "head": [
+         "テストクラス (ファイル)",
+         "件数",
+         "主な確認内容"
+        ],
+        "rows": [
+         [
+          "AppConfigTests",
+          "4",
+          "appsettings.json の妥当性・接続文字列・通貨とリージョンの整合"
+         ],
+         [
+          "BaseCurrencyTests",
+          "14",
+          "両通貨の計算・描画・保存と読み戻し"
+         ],
+         [
+          "DiagramBuilderTests",
+          "24",
+          "配置・接続・費用計算"
+         ],
+         [
+          "GcpApiTests (GcpBillingClientTests / GcpSkuFlattenTests / GcpCatalogUpdaterTests / GcpIconPackageTests)",
+          "53",
+          "URL 組み立て・ページング・SKU の展開・units + nanos の金額・サービスの突き合わせ・アイコンの解析"
+         ],
+         [
+          "IconReimportTests",
+          "3",
+          "同じ版の取り込み直し・保存済み構成の図柄の維持"
+         ],
+         [
+          "RenderingTests",
+          "20",
+          "SVG・PNG・EMF の出力"
+         ],
+         [
+          "RepositoryTests",
+          "23",
+          "一覧・絞り込み・代表価格・構成の往復"
+         ],
+         [
+          "SvgAndTextTests",
+          "29",
+          "id 付け替え・折り返し・金額表記"
+         ]
+        ],
+        "widths": [
+         "70mm",
+         "14mm",
+         "96mm"
+        ]
+       }
+      },
+      {
+       "code": "dotnet test tests/GcpConfigSim.Tests/GcpConfigSim.Tests.csproj"
+      },
+      {
+       "p": "DB を使うテストは GcpConfigSimDb_Test を db/*.sql から作って使い、終了時に削除する (本番の DB には触れない)。サーバー名は環境変数 ACS_TEST_SERVER で変えられる (既定 .\\SQLEXPRESS)。通信を伴うテストは差し替えたハンドラーで行うため、ネットワークや API キーは不要である。"
+      }
+     ]
+    },
+    {
+     "title": "通し検証と画面確認",
+     "blocks": [
+      {
+       "items": [
+        [
+         "GcpConfigSim.Verify",
+         "外部 API を含めて DB 接続・マスター読込・(4)・(3)・(1)・(2)・(5)・(6) 保存と再読込・PNG / SVG 書き出し・更新履歴 を実行して確認する (API キー未設定なら (3) は SKIP)"
+        ],
+        [
+         "GcpConfigSim.UiSmoke",
+         "各画面を実際に開いて操作し PrintWindow で PNG を残す。(3)(4) を進捗ダイアログごと実行し、完了・中断 (10 秒以内)・失敗通知・UI の応答性 (1.5 秒を超えて固まらない)・保存と書き出し・クリップボードを確認する"
+        ]
+       ],
+       "head": "ツール"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "内容"
+        ],
+        "rows": [
+         [
+          "段階課金",
+          "未対応。最初の区分の単価で計算する"
+         ],
+         [
+          "割引",
+          "予約・Savings Plan・確約利用割引・継続利用割引・無償枠は月額概算に含めない"
+         ],
+         [
+          "課金単位が複数あるサービス",
+          "代表 1 件のみ (例: データベースはインスタンス時間だけでストレージは含まない)"
+         ],
+         [
+          "為替",
+          "持たない。各 API が返した通貨の定価をそのまま表示する"
+         ],
+         [
+          "ノードの手動配置",
+          "未対応。段の移動と再レイアウトで調整する"
+         ],
+         [
+          "アイコンの版",
+          "複数版を保持できるが、割り当ては最新版に対して行う"
+         ],
+         [
+          "自動取り込みサービスの機能概要",
+          "空のまま。詳細画面から手入力する"
+         ],
+         [
+          "API キー",
+          "機能 (3) には利用者自身のキーが要り、DB に平文で保存する"
+         ],
+         [
+          "初期状態の利用料",
+          "シードは価格を持たないため、(3) を実行するまで利用料は空欄・月額は 0"
+         ],
+         [
+          "取り込み上限",
+          "1 サービス 5,000 SKU"
+         ],
+         [
+          "README との差異",
+          "README の構成図画面の説明 ([クリップボードにコピー]・[名前を付けて保存]) はコード上のボタン名 ([図をコピー]・[PNG / SVG / EMF で保存]) と異なる。本書はコードに合わせた"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         "130mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "ファイルと役割",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "役割"
+        ],
+        "rows": [
+         [
+          "src/GcpConfigSim.App/Program.cs",
+          "起動・設定読込・DB 接続確認・未処理例外の表示"
+         ],
+         [
+          "src/GcpConfigSim.App/AppConfig.cs",
+          "appsettings.json の読み書きと作業フォルダーの解決"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/MainForm.cs",
+          "メイン画面"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/ServiceDetailForm.cs",
+          "サービス詳細"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/DiagramForm.cs",
+          "構成図画面"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/DiagramClipboard.cs",
+          "クリップボードへの EMF / DIB の格納 (Win32)"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/ArchitectureListForm.cs",
+          "保存済みの構成"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/IconBrowserForm.cs",
+          "アイコン一覧・選択"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/UpdateHistoryForm.cs",
+          "更新履歴"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/UpdateProgressForm.cs",
+          "進捗ダイアログ"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/ServiceGridRow.cs",
+          "一覧の行モデル"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/UiHelpers.cs",
+          "画面共通部品"
+         ],
+         [
+          "src/GcpConfigSim.App/Forms/ApiKeyForm.cs",
+          "API キーの設定"
+         ],
+         [
+          "src/GcpConfigSim.Core/SimulatorServices.cs",
+          "接続文字列 1 つから各リポジトリ・クライアント・更新処理を組み立てる入口。設定値の読み出し"
+         ],
+         [
+          "src/GcpConfigSim.Core/Models/MasterModels.cs",
+          "分類・リージョン・サービス・価格・通貨の定数"
+         ],
+         [
+          "src/GcpConfigSim.Core/Models/IconModels.cs",
+          "アイコン・更新履歴のモデルと定数"
+         ],
+         [
+          "src/GcpConfigSim.Core/Models/ArchitectureModels.cs",
+          "構成・ノード・接続線・寸法の定数"
+         ],
+         [
+          "src/GcpConfigSim.Core/Data/SqlConnectionFactory.cs",
+          "接続の生成と接続確認"
+         ],
+         [
+          "src/GcpConfigSim.Core/Data/MasterRepository.cs",
+          "分類・リージョン・設定"
+         ],
+         [
+          "src/GcpConfigSim.Core/Data/ServiceRepository.cs",
+          "一覧 (代表価格)・詳細・価格・アイコン割り当て・編集の保存"
+         ],
+         [
+          "src/GcpConfigSim.Core/Data/IconRepository.cs",
+          "アイコンパッケージとアイコン"
+         ],
+         [
+          "src/GcpConfigSim.Core/Data/ArchitectureRepository.cs",
+          "構成の保存・読込・削除・書き出し履歴"
+         ],
+         [
+          "src/GcpConfigSim.Core/Data/UpdateLogRepository.cs",
+          "更新履歴"
+         ],
+         [
+          "src/GcpConfigSim.Core/Data/DataReaderExtensions.cs",
+          "DataReader の NULL 安全な読み出し"
+         ],
+         [
+          "src/GcpConfigSim.Core/GcpApi/GcpBillingClient.cs",
+          "Cloud Billing API の呼び出し (services / skus)"
+         ],
+         [
+          "src/GcpConfigSim.Core/GcpApi/GcpBillingModels.cs",
+          "API 応答・価格行・進捗・結果・キー未設定例外のモデル"
+         ],
+         [
+          "src/GcpConfigSim.Core/GcpApi/GcpCatalogUpdater.cs",
+          "価格の取り込み (突き合わせ・SKU の展開)"
+         ],
+         [
+          "src/GcpConfigSim.Core/GcpApi/GcpIconPackageClient.cs",
+          "固定 URL の確認 (Last-Modified) とダウンロード"
+         ],
+         [
+          "src/GcpConfigSim.Core/GcpApi/GcpIconPackageInstaller.cs",
+          "ZIP の展開・解析・DB 取り込み・割り当て"
+         ],
+         [
+          "src/GcpConfigSim.Core/Diagram/DiagramBuilder.cs",
+          "配置・接続・費用計算・帯"
+         ],
+         [
+          "src/GcpConfigSim.Core/Rendering/SvgDiagramWriter.cs",
+          "SVG の組み立て"
+         ],
+         [
+          "src/GcpConfigSim.Core/Rendering/DiagramRenderer.cs",
+          "ラスタライズと PNG / SVG / EMF の保存"
+         ],
+         [
+          "src/GcpConfigSim.Core/Rendering/DiagramTheme.cs",
+          "色・フォント"
+         ],
+         [
+          "src/GcpConfigSim.Core/Rendering/IconSource.cs",
+          "アイコン SVG の取得とキャッシュ"
+         ],
+         [
+          "src/GcpConfigSim.Core/Rendering/SvgIdRewriter.cs",
+          "id の接頭辞付けと寸法解析"
+         ],
+         [
+          "src/GcpConfigSim.Core/Rendering/TextLayout.cs",
+          "文字幅の概算・折り返し・金額表記"
+         ],
+         [
+          "db/01_schema.sql",
+          "テーブル・ビュー・索引"
+         ],
+         [
+          "db/02_seed.sql",
+          "設定・分類・リージョン・サービスのマスター"
+         ],
+         [
+          "db/03〜 migration",
+          "03_migration_emf.sql・04_migration_base_currency.sql・05_migration_price_type.sql (price_type を OnDemand に)・06_migration_price_precision.sql (単価を DECIMAL(28,12) に)"
+         ],
+         [
+          "db/deploy.ps1",
+          "配置スクリプト"
+         ]
+        ],
+        "widths": [
+         "85mm",
+         "95mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
